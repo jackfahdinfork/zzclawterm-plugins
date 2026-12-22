@@ -3,7 +3,7 @@ on:
   pull_request:
     paths: ['native/**', '.github/workflows/native-*.yml']
   push:
-    branches: [main, feat/native-components]
+    branches: [main, zzclawterm, feat/native-components]
     paths: ['native/**', '.github/workflows/native-*.yml']
 permissions:
   contents: read
@@ -22,9 +22,11 @@ jobs:
           components: rustfmt, clippy
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
+      - name: Install RDP audio dependencies
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
       - run: cargo fmt --all -- --check
-      - run: cargo test --locked -p nyaterm-native-protocol -p nyaterm-vnc-helper
-      - run: cargo clippy --locked -p nyaterm-native-protocol -p nyaterm-vnc-helper --all-targets
+      - run: cargo test --locked -p nyaterm-native-protocol -p nyaterm-rdp-helper -p nyaterm-vnc-helper
+      - run: cargo clippy --locked -p nyaterm-native-protocol -p nyaterm-rdp-helper -p nyaterm-vnc-helper --all-targets
       - run: python -m unittest discover -s scripts/tests
 
   helpers:
