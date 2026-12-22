@@ -1,0 +1,41 @@
+# ZzClawTerm 原生组件维护记录
+
+组织仓 `jackfahdinfork/zzclawterm-plugins` 是独立产品仓。首轮在 `zzclawterm` 分支集成，基线是 `main` 的 `f00ff6d7a9943c47a711dea722d72f1d13c72c52`。
+NyaTerm v2.1.7 锁定 `5ee34927b306d0141d6ca91b5eb9f1bb67df86ab`。逐项核对之后的 6 条提交，保留两次 IronRDP 修复、组件版本更新和三次 SPICE 构建修复，期间协议包未变。
+
+## 依赖和顺序
+
+[native/Cargo.toml](native/Cargo.toml) 与 [锁文件](native/Cargo.lock) 一起提交。源码来自各组织仓的 `zzclawterm` 分支。首次整合只改变 608 个包中 45 个包的 Git 来源，包版本和依赖关系不变。
+
+| 组织仓 | 参考提交 | 固定的完整 revision | 锁定范围 |
+|---|---|---|---|
+| picky-rs | ded0c69d | `779c82307053a6974892693a7ed08f948950a9e7` | Picky 及三个 ASN.1 包，保留 picky =7.0.1 |
+| sspi-rs | 5529a055 | `ec382960cf97cbc7f29ac3e7bfc08c397c37ef3c` | sspi 和 winscard |
+| IronRDP | c84db4a6 | `cd8f0c4c5b8c68f42dfd1e06cb3581ae67422f7b` | 3 条工作区依赖、12 条补丁，共 38 个包 |
+| vnc-rs | 76c47c31 | `e13511178e9cd0d9d2ecb1c581e9a7071691e1d5` | VNC 助手专用 |
+
+1. 先提供 Picky，再提供 SSPI。Cargo 只采纳消费方根工作区的补丁，升级时同步 SSPI 和这里的四项 Picky 声明。IronRDP、VNC 可独立准备。
+2. 四个 revision 都能从组织远端获取后，在干净缓存复验此工作区。首次正常推送产品分支，保留被消费的提交和不可移动的版本标签。修改补丁时先保存旧队列、基线和远端 SHA；依赖库只快进原作者镜像，再用 `git rebase --onto <新基线> <旧基线> zzclawterm` 重放，检查 `git range-diff` 和回归测试。已发布的队列如需重写，使用 `git push --force-with-lease=refs/heads/zzclawterm:<旧远端完整SHA> origin zzclawterm:refs/heads/zzclawterm`。
+3. 插件产品仓以后逐项评估 NyaTerm 改动，独立维护发布线。宿主最后固定本仓完整 revision，只链接 `nyaterm-native-protocol`，解码器保留在独立进程。
+
+## 与现有宿主的边界
+
+- 对照 ZzClawTerm `eee1afd` 和个人插件仓 `da911888`：Cargo 仍生成 `nyaterm-<组件>-helper`，打包时按宿主校验规则写入 `zzclawterm-<组件>-helper`，Windows 追加 `.exe`。调试时用宿主的 `ZZCLAWTERM_*_HELPER` 指向构建文件。Android 测试端点检查覆盖两种名称。
+- 原有五类组件 IPC 版本不变：RDP/VNC 13、Android 6、SPICE/X11 1。新增的光标编码入口保持线格式，SPICE 选择性显示需先协商能力。旧宿主不识别 Browser、MTP，后续单独接入。插件 v2 ABI、签名根和已签目录不在本轮修改范围。
+- 正式打包显式传入 `--host-version`；不要沿用 NyaTerm 的 2.x 范围。独立 Browser、X11 检查的 `=0.0.0` 只供冒烟构建。签名与发布仍受原工作流的 main 限制；发布前需独立确认组织签名、下载域名、索引、宿主验签和回滚。上游发布脚本仍指向 NyaTerm 服务，不能用于组织发布。Windows X11 仍使用固定的 nyakang/vcxsrv，替换运行时另行验收。
+
+## 首轮验证
+
+在 `native/` 执行。Linux x86_64 使用 Rust 1.99.1，格式及 Clippy 使用 1.100.0。需要 ALSA、GTK3、WebKitGTK 4.1、libmtp、libusb、FFmpeg 8 开发文件以及 libclang。首次验证仅为当前进程映射 Git URL 到四个本地仓库，以完整 Git revision 编译，未验证 GitHub 空缓存拉取。
+
+```sh
+cargo build --locked --workspace
+dbus-run-session -- xvfb-run -a cargo test --locked --workspace --all-targets --features nyaterm-android-helper/test-support -- --test-threads=1
+cargo fmt --all -- --check
+cargo clippy --locked --workspace --all-targets
+python3 -m unittest discover -s scripts/tests
+```
+
+- 8 个包构建通过。首次浏览器认证测试在桌面密钥环服务激活时两项超时；改用不自动启动桌面服务的独立 D-Bus 会话和 Xvfb 后，349 项通过，6 项需要真实 SPICE 运行时的测试按原设置忽略。格式和 Clippy 通过。
+- Python 79 项通过，1 项仅适用于 Windows MSVC 和预置 FFmpeg。额外用临时锁文件验证来源混用、重复 SSPI 和缺失 winscard 都会被拒绝。
+- 实际构建 x86_64 Linux musl 的 VNC 1.0.3 发布二进制，使用 `=0.2.3` 测试未签 ZIP 的入口和清单。解包后 IPC 13 握手、心跳、正常退出通过。未验证正式签名安装、Windows/macOS 运行、真实远程桌面和设备。
