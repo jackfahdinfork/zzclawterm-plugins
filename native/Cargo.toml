@@ -12,9 +12,9 @@ authors = ["Kang"]
 anyhow = "1"
 base64 = "0.22"
 dirs = "6"
-ironrdp-cfg = { git = "https://github.com/nyakang/IronRDP", rev = "c84db4a6faddfc908fa0ba10319857229ae39f9b" }
-ironrdp-input = { git = "https://github.com/nyakang/IronRDP", rev = "c84db4a6faddfc908fa0ba10319857229ae39f9b" }
-ironrdp-rdpdr-native = { git = "https://github.com/nyakang/IronRDP", rev = "c84db4a6faddfc908fa0ba10319857229ae39f9b" }
+ironrdp-cfg = { git = "https://github.com/jackfahdinfork/IronRDP", rev = "cd8f0c4c5b8c68f42dfd1e06cb3581ae67422f7b" }
+ironrdp-input = { git = "https://github.com/jackfahdinfork/IronRDP", rev = "cd8f0c4c5b8c68f42dfd1e06cb3581ae67422f7b" }
+ironrdp-rdpdr-native = { git = "https://github.com/jackfahdinfork/IronRDP", rev = "cd8f0c4c5b8c68f42dfd1e06cb3581ae67422f7b" }
 rustls = { version = "0.23.43", default-features = false, features = ["aws_lc_rs", "std"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
@@ -29,23 +29,23 @@ vnc = { package = "vnc-rs", git = "https://github.com/nyakang/vnc-rs", rev = "76
 zeroize = "1"
 
 [patch.crates-io]
-ironrdp-client = { git = "https://github.com/nyakang/IronRDP", rev = "c84db4a6faddfc908fa0ba10319857229ae39f9b" }
+ironrdp-client = { git = "https://github.com/jackfahdinfork/IronRDP", rev = "cd8f0c4c5b8c68f42dfd1e06cb3581ae67422f7b" }
 picky = { version = "=7.0.1", git = "https://github.com/jackfahdinfork/picky-rs", rev = "779c82307053a6974892693a7ed08f948950a9e7" }
 picky-asn1 = { git = "https://github.com/jackfahdinfork/picky-rs", rev = "779c82307053a6974892693a7ed08f948950a9e7" }
 picky-asn1-der = { git = "https://github.com/jackfahdinfork/picky-rs", rev = "779c82307053a6974892693a7ed08f948950a9e7" }
 picky-asn1-x509 = { git = "https://github.com/jackfahdinfork/picky-rs", rev = "779c82307053a6974892693a7ed08f948950a9e7" }
-ironrdp-connector = { git = "https://github.com/nyakang/IronRDP", rev = "c84db4a6faddfc908fa0ba10319857229ae39f9b" }
+ironrdp-connector = { git = "https://github.com/jackfahdinfork/IronRDP", rev = "cd8f0c4c5b8c68f42dfd1e06cb3581ae67422f7b" }
 sspi = { git = "https://github.com/jackfahdinfork/sspi-rs", rev = "ec382960cf97cbc7f29ac3e7bfc08c397c37ef3c" }
-ironrdp-cliprdr = { git = "https://github.com/nyakang/IronRDP", rev = "c84db4a6faddfc908fa0ba10319857229ae39f9b" }
-ironrdp-core = { git = "https://github.com/nyakang/IronRDP", rev = "c84db4a6faddfc908fa0ba10319857229ae39f9b" }
-ironrdp-error = { git = "https://github.com/nyakang/IronRDP", rev = "c84db4a6faddfc908fa0ba10319857229ae39f9b" }
-ironrdp-input = { git = "https://github.com/nyakang/IronRDP", rev = "c84db4a6faddfc908fa0ba10319857229ae39f9b" }
-ironrdp-pdu = { git = "https://github.com/nyakang/IronRDP", rev = "c84db4a6faddfc908fa0ba10319857229ae39f9b" }
-ironrdp-rdpeai = { git = "https://github.com/nyakang/IronRDP", rev = "c84db4a6faddfc908fa0ba10319857229ae39f9b" }
-ironrdp-rdpsnd = { git = "https://github.com/nyakang/IronRDP", rev = "c84db4a6faddfc908fa0ba10319857229ae39f9b" }
-ironrdp-rdpsnd-native = { git = "https://github.com/nyakang/IronRDP", rev = "c84db4a6faddfc908fa0ba10319857229ae39f9b" }
-ironrdp-svc = { git = "https://github.com/nyakang/IronRDP", rev = "c84db4a6faddfc908fa0ba10319857229ae39f9b" }
-ironrdp-tls = { git = "https://github.com/nyakang/IronRDP", rev = "c84db4a6faddfc908fa0ba10319857229ae39f9b" }
+ironrdp-cliprdr = { git = "https://github.com/jackfahdinfork/IronRDP", rev = "cd8f0c4c5b8c68f42dfd1e06cb3581ae67422f7b" }
+ironrdp-core = { git = "https://github.com/jackfahdinfork/IronRDP", rev = "cd8f0c4c5b8c68f42dfd1e06cb3581ae67422f7b" }
+ironrdp-error = { git = "https://github.com/jackfahdinfork/IronRDP", rev = "cd8f0c4c5b8c68f42dfd1e06cb3581ae67422f7b" }
+ironrdp-input = { git = "https://github.com/jackfahdinfork/IronRDP", rev = "cd8f0c4c5b8c68f42dfd1e06cb3581ae67422f7b" }
+ironrdp-pdu = { git = "https://github.com/jackfahdinfork/IronRDP", rev = "cd8f0c4c5b8c68f42dfd1e06cb3581ae67422f7b" }
+ironrdp-rdpeai = { git = "https://github.com/jackfahdinfork/IronRDP", rev = "cd8f0c4c5b8c68f42dfd1e06cb3581ae67422f7b" }
+ironrdp-rdpsnd = { git = "https://github.com/jackfahdinfork/IronRDP", rev = "cd8f0c4c5b8c68f42dfd1e06cb3581ae67422f7b" }
+ironrdp-rdpsnd-native = { git = "https://github.com/jackfahdinfork/IronRDP", rev = "cd8f0c4c5b8c68f42dfd1e06cb3581ae67422f7b" }
+ironrdp-svc = { git = "https://github.com/jackfahdinfork/IronRDP", rev = "cd8f0c4c5b8c68f42dfd1e06cb3581ae67422f7b" }
+ironrdp-tls = { git = "https://github.com/jackfahdinfork/IronRDP", rev = "cd8f0c4c5b8c68f42dfd1e06cb3581ae67422f7b" }
 
 [profile.dev]
 debug = "line-tables-only"
