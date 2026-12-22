@@ -51,7 +51,7 @@ def verify(root):
     try:
         ports, cookies = [], []
         for _ in range(2):
-            process = subprocess.Popen([str(root / "nyaterm-x11-helper.exe")], cwd=root,
+            process = subprocess.Popen([str(root / "zzclawterm-x11-helper.exe")], cwd=root,
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
             processes.append(process)
             send(process, {"Start": {"version": 1, "clipboard": False}})

@@ -267,7 +267,7 @@ index cache propagation; its result is included in the publication summary.
 
 ## X11 component
 
-Windows x64 X11 packages contain `nyaterm-x11-helper.exe` and a pinned VcXsrv
+Windows x64 X11 packages contain `zzclawterm-x11-helper.exe` and a pinned VcXsrv
 runtime built by `scripts/release/prepare_x11.py`. Its source fork is
 `nyakang/vcxsrv`, branch `nyaterm`; `SOURCE.json` and `NYATERM.md` identify the
 exact source and loopback-listener patch. The component owns no framebuffer IPC.

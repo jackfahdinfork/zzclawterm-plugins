@@ -57,12 +57,43 @@ class ComponentsTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "test-support"):
                 verify_binaries(root / "android-tests", target, "windows-msvc")
 
+    def test_package_uses_host_entry_without_renaming_cargo_output(self):
+        for target, runtime, suffix in [
+            ("x86_64-pc-windows-msvc", "windows-msvc", ".exe"),
+            ("x86_64-unknown-linux-gnu", "glibc-2.35", ""),
+        ]:
+            with self.subTest(target=target), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                binary = root / target / "release" / ("nyaterm-vnc-helper" + suffix)
+                binary.parent.mkdir(parents=True)
+                binary.write_bytes(b"fixture")
+                payload = root / "payload"
+                payload.mkdir()
+                with mock.patch.dict(components.os.environ, {"CARGO_TARGET_DIR": str(root)}):
+                    components.stage("vnc", target, payload)
+                archive = root / "vnc.zip"
+                write_package(payload, archive, "vnc", "1.0.3", "=0.2.3", target, runtime, "a" * 40)
+                manifest, files = inspect(archive)
+                entry = "zzclawterm-vnc-helper" + suffix
+                self.assertEqual(manifest["entry"], entry)
+                self.assertEqual(files[entry], binary.read_bytes())
+                self.assertNotIn(binary.name, files)
+                with self.assertRaisesRegex(ValueError, "entrypoint"):
+                    components.validate_manifest(dict(manifest, entry=binary.name))
+
+    def test_packaged_android_helper_cannot_include_test_endpoint(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "zzclawterm-android-helper.exe").write_bytes(b"NYATERM_ANDROID_TEST_ENDPOINT")
+            with self.assertRaisesRegex(ValueError, "test-support"):
+                verify_binaries(root, "x86_64-pc-windows-msvc", "windows-msvc")
+
     def test_independent_version_inventory_round_trip_and_tamper_rejection(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             payload = root / "payload"
             payload.mkdir()
-            (payload / "nyaterm-vnc-helper.exe").write_bytes(b"controlled helper fixture")
+            (payload / "zzclawterm-vnc-helper.exe").write_bytes(b"controlled helper fixture")
             archive = root / "component.zip"
             write_package(payload, archive, "vnc", "1.2.3", ">=2.0.8, <3", "x86_64-pc-windows-msvc", "windows-msvc", "a" * 40)
             manifest, files = inspect(archive)
@@ -85,7 +116,7 @@ class ComponentsTests(unittest.TestCase):
             return data
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            helper = root / "nyaterm-android-helper.exe"
+            helper = root / "zzclawterm-android-helper.exe"
             helper.write_bytes(pe(0x8664))
             (root / "adb").mkdir()
             (root / "adb/adb.exe").write_bytes(pe(0x14C))
@@ -120,7 +151,7 @@ class ComponentsTests(unittest.TestCase):
     def test_android_manifest_rejects_musl_with_bundled_glibc_resources(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            (root / "nyaterm-android-helper").write_bytes(b"fixture")
+            (root / "zzclawterm-android-helper").write_bytes(b"fixture")
             with self.assertRaises(ValueError):
                 write_package(root, root / "component.zip", "android", "1.0.1",
                               ">=2.0.8, <3", "x86_64-unknown-linux-musl", "musl", "a" * 40)
@@ -156,7 +187,7 @@ class ComponentsTests(unittest.TestCase):
         elf[interp_off:interp_off + len(interp)] = interp
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            helper = root / "nyaterm-vnc-helper"
+            helper = root / "zzclawterm-vnc-helper"
             helper.write_bytes(bytes(elf))
             with self.assertRaisesRegex(ValueError, "fully static"):
                 verify_binaries(root, "x86_64-unknown-linux-musl", "musl")
@@ -168,7 +199,7 @@ class ComponentsTests(unittest.TestCase):
             root = Path(temporary)
             payload = root / "payload"
             payload.mkdir()
-            (payload / "nyaterm-vnc-helper.exe").write_bytes(b"fixture")
+            (payload / "zzclawterm-vnc-helper.exe").write_bytes(b"fixture")
             archive = root / "component.zip"
             write_package(payload, archive, "vnc", "1.0.0", ">=2.0.8, <3", "x86_64-pc-windows-msvc", "windows-msvc", "a" * 40)
             with zipfile.ZipFile(archive, "a") as output:

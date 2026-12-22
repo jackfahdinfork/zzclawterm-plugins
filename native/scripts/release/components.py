@@ -68,6 +68,11 @@ def ipc_version(component: str) -> int:
     return int(re.search(rf"pub const {name}: u(?:16|32) = ([0-9]+);", path.read_text(encoding="utf-8"))[1])
 
 
+def package_entry(component: str, target: str) -> str:
+    # The host validates this name independently of the Cargo binary name.
+    return f"zzclawterm-{component}-helper" + (".exe" if "windows" in target else "")
+
+
 def validate_manifest(manifest: dict) -> None:
     expected = {"schema_version", "component", "component_version", "host_version", "ipc_version", "runtime", "build_id", "target", "entry", "files"}
     if set(manifest) != expected or manifest["schema_version"] != 2 or manifest["component"] not in IDS:
@@ -80,7 +85,7 @@ def validate_manifest(manifest: dict) -> None:
         raise ValueError("unsupported X11 platform")
     if (manifest["target"], manifest["runtime"]) not in component_platforms(manifest["component"]):
         raise ValueError("unsupported native runtime")
-    entry = "nyaterm-" + manifest["component"] + "-helper" + (".exe" if "windows" in manifest["target"] else "")
+    entry = package_entry(manifest["component"], manifest["target"])
     if manifest["entry"] != entry or entry not in manifest["files"] or not 1 <= len(manifest["files"]) <= 4096:
         raise ValueError("invalid entrypoint or inventory")
     seen = set()
@@ -106,7 +111,7 @@ def write_package(directory: Path, output: Path, component: str, version: str, h
             files[path.relative_to(directory).as_posix()] = {"size": path.stat().st_size, "sha256": digest(path.read_bytes()), "executable": bool(path.stat().st_mode & 0o111)}
     manifest = dict(schema_version=2, component=component, component_version=version, host_version=host,
                     ipc_version=ipc_version(component), runtime=runtime, build_id=revision, target=target,
-                    entry=f"nyaterm-{component}-helper" + (".exe" if "windows" in target else ""), files=files)
+                    entry=package_entry(component, target), files=files)
     validate_manifest(manifest)
     output.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
@@ -190,7 +195,7 @@ def verify_binaries(directory: Path, target: str, runtime: str) -> None:
     for path in directory.rglob("*"):
         if not path.is_file(): continue
         data = path.read_bytes()
-        if path.name in ("nyaterm-android-helper", "nyaterm-android-helper.exe") and b"NYATERM_ANDROID_TEST_ENDPOINT" in data:
+        if path.name in ("nyaterm-android-helper", "nyaterm-android-helper.exe", package_entry("android", target)) and b"NYATERM_ANDROID_TEST_ENDPOINT" in data:
             raise ValueError("test-support Android helper cannot be packaged")
         if data[:2] == b"MZ":
             # Official Windows platform-tools is x86 and runs under Windows emulation.
@@ -243,11 +248,12 @@ def verify_binaries(directory: Path, target: str, runtime: str) -> None:
 def stage(component: str, target: str, destination: Path) -> None:
     suffix = ".exe" if "windows" in target else ""
     build = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) / target / "release"
-    shutil.copy2(build / f"nyaterm-{component}-helper{suffix}", destination)
+    helper = destination / package_entry(component, target)
+    shutil.copy2(build / f"nyaterm-{component}-helper{suffix}", helper)
     shutil.copy2(ROOT / "LICENSE", destination)
     if component == "mtp":
         import prepare_mtp
-        prepare_mtp.stage(target, destination)
+        prepare_mtp.stage(target, destination, helper)
     elif component == "android":
         import prepare_android
         prepare_android.stage_runtime(prepare_android.STAGING / "adb" / target, prepare_android.STAGING / "ffmpeg" / target, destination)

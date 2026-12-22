@@ -81,7 +81,7 @@ def prepare(target):
     return root
 
 
-def stage(target, destination):
+def stage(target, destination, helper):
     if "windows" in target:
         return
     root = prepare(target)
@@ -90,7 +90,6 @@ def stage(target, destination):
     shutil.copytree(root / "licenses", destination / "licenses")
     shutil.copy2(root / "SOURCE.json", destination / "SOURCE.json")
     shutil.copy2(__file__, destination / "licenses" / "prepare_mtp.py")
-    helper = destination / "nyaterm-mtp-helper"
     if "apple" in target:
         for name in ("libmtp.dylib", "libusb-1.0.dylib"):
             original = (root / "lib" / name).resolve()
