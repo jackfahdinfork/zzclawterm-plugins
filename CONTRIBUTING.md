@@ -1,6 +1,6 @@
 # Submitting a v2 extension
 
-Build against `nyaterm-plugin-api` 2.0.0 in the NyaTerm repository. Use the examples under `examples/plugins`, then run `python scripts/plugins/build.py`. Package a directory with `nyaterm-plugin-tool pack <directory> <output.zip>`; `inspect <output.zip>` returns protocol version 2 and the validated manifest. Inspection does not initialize the guest.
+Build against `zzclawterm-plugin-api` 2.0.0 in the ZzClawTerm repository. Use the examples under `examples/plugins`, then run `python scripts/plugins/build.py`. Package a directory with `zzclawterm-plugin-tool pack <directory> <output.zip>`; `inspect <output.zip>` returns protocol version 2 and the validated manifest. Inspection does not initialize the guest.
 
 Add a publisher record under `trust/publishers/` and a listing under `extensions-v2/example-tools/listing.json`:
 

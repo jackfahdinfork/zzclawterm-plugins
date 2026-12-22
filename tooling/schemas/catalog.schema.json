@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://nyaterm.app/schemas/store/catalog.schema.json",
+  "$id": "https://zzclawterm.app/schemas/store/catalog.schema.json",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -12,7 +12,7 @@
       "additionalProperties": false,
       "properties": {
         "id": {
-          "const": "nyaterm-official"
+          "const": "zzclawterm-official"
         },
         "name": {
           "type": "string",

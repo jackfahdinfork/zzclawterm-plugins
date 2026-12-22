@@ -39,3 +39,7 @@ python3 -m unittest discover -s scripts/tests
 - 8 个包构建通过。首次浏览器认证测试在桌面密钥环服务激活时两项超时；改用不自动启动桌面服务的独立 D-Bus 会话和 Xvfb 后，349 项通过，6 项需要真实 SPICE 运行时的测试按原设置忽略。格式和 Clippy 通过。
 - Python 79 项通过，1 项仅适用于 Windows MSVC 和预置 FFmpeg。额外用临时锁文件验证来源混用、重复 SSPI 和缺失 winscard 都会被拒绝。
 - 实际构建 x86_64 Linux musl 的 VNC 1.0.3 发布二进制，使用 `=0.2.3` 测试未签 ZIP 的入口和清单。解包后 IPC 13 握手、心跳、正常退出通过。未验证正式签名安装、Windows/macOS 运行、真实远程桌面和设备。
+
+## 插件目录
+
+宿主和站点读取组织仓 main 的 `public/v2/plugins.json`，与受保护的签名工作流合并目标一致。开发分支仅提供固定版本的协议依赖。目录为空，未继承原仓的发布者认证；新发布者需单独审核。更新校验工具的仓库、标识和环境变量后，使用 `npm ci --ignore-scripts`、`npm test` 和 `npm run validate` 验证。

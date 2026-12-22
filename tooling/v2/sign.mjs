@@ -6,9 +6,9 @@ import { root, read, buildCatalog, validateListing } from './catalog.mjs';
 
 const [id, version, output] = process.argv.slice(2);
 if (!/^[a-z][a-z0-9_-]{0,95}$/.test(id ?? '') || !/^[0-9A-Za-z.+-]+$/.test(version ?? '') || !output) throw new Error('Usage: sign.mjs <id> <version> <output-directory>');
-const cli = process.env.NYATERM_PLUGIN_CLI;
-const secret = process.env.NYATERM_STORE_KEY_FILE;
-const publicKey = process.env.NYATERM_EXTENSION_PUBLIC_KEY;
+const cli = process.env.ZZCLAWTERM_PLUGIN_CLI;
+const secret = process.env.ZZCLAWTERM_STORE_KEY_FILE;
+const publicKey = process.env.ZZCLAWTERM_EXTENSION_PUBLIC_KEY;
 if (!cli || !secret || !publicKey) throw new Error('Configure reviewed validator, Minisign key file and public key');
 const candidate = read(path.join(root, 'extensions-v2', id, 'submissions', `${version}.json`));
 const listingPath = path.join(root, 'extensions-v2', id, 'listing.json');
@@ -56,7 +56,7 @@ const verified = spawnSync('minisign', ['-V', '-P', publicKey, '-m', archive, '-
 if (verified.status !== 0) throw new Error('Signature does not match client trust key');
 const tag = `${id}-v${version}`;
 listing.releases.push({ version, host_version: manifest.host_version, api_version: manifest.api_version, capabilities: manifest.capabilities,
-  artifact: { url: `https://github.com/nyakang/nyaterm-plugins/releases/download/${tag}/${asset}`, sha256: candidate.sha256, size,
+  artifact: { url: `https://github.com/jackfahdinfork/zzclawterm-plugins/releases/download/${tag}/${asset}`, sha256: candidate.sha256, size,
     signature: readFileSync(signatureFile, 'utf8') } });
 validateListing(listing);
 writeFileSync(listingPath, JSON.stringify(listing, null, 2) + '\n');

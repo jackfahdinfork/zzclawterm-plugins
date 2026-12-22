@@ -30,7 +30,7 @@ const key = keys.get(keyId);
 if (!key || key.status !== "active" || revoked.keys.includes(keyId))
   throw new Error("Signing key is not active");
 const privateKey = createPrivateKey(
-  process.env.NYATERM_STORE_SIGNING_KEY ?? "",
+  process.env.ZZCLAWTERM_STORE_SIGNING_KEY ?? "",
 );
 const rawPublic = createPublicKey(privateKey)
   .export({ format: "der", type: "spki" })
@@ -40,7 +40,7 @@ if (privateKey.asymmetricKeyType !== "ed25519" || rawPublic !== key.publicKey)
   throw new Error("Signing secret does not match the reviewed public key");
 mkdirSync(outputDirectory, { recursive: true });
 const bytes = await download(candidate);
-const unsigned = path.join(outputDirectory, "candidate.nyap");
+const unsigned = path.join(outputDirectory, "candidate.zzp");
 writeFileSync(unsigned, bytes);
 const preview = inspect(unsigned);
 matchManifest(preview.manifest, plugin, candidate);
@@ -63,7 +63,7 @@ const signed = Buffer.from(
 );
 if (signed.length > 128 * 1024 * 1024)
   throw new Error("Signed package exceeds size limit");
-const asset = `${id}-${version}-${target}.nyap`;
+const asset = `${id}-${version}-${target}.zzp`;
 const signedPath = path.join(outputDirectory, asset);
 // Never replace a previously assembled release asset, even on a local retry.
 writeFileSync(signedPath, signed, { flag: "wx" });
@@ -71,7 +71,7 @@ matchManifest(inspect(signedPath).manifest, plugin, candidate);
 const tag = `plugin-${id}-v${version}`;
 const artifact = {
   target,
-  url: `https://github.com/nyakang/nyaterm-plugins/releases/download/${tag}/${asset}`,
+  url: `https://github.com/jackfahdinfork/zzclawterm-plugins/releases/download/${tag}/${asset}`,
   sha256: sha256(signed),
   size: signed.length,
   signingKeyId: keyId,

@@ -1,7 +1,7 @@
 node_modules/
 native/target/
 work/
-*.nyap
+*.zzp
 *.pem
 *.key
 .env*

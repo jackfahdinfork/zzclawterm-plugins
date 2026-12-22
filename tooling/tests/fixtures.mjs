@@ -5,7 +5,7 @@ import { write } from "../lib/common.mjs";
 import { extensionPaths, paths, root } from "../lib/paths.mjs";
 
 export function createStore(t, commands = false) {
-  const temp = mkdtempSync(path.join(os.tmpdir(), "nyaterm-store-test-"));
+  const temp = mkdtempSync(path.join(os.tmpdir(), "zzclawterm-store-test-"));
   t.after(() => rmSync(temp, { recursive: true, force: true }));
   const base = path.join(temp, "store");
   mkdirSync(path.join(base, paths.extensions), { recursive: true });
@@ -42,7 +42,7 @@ export const testKey = {
 export const listing = (id = "example.tools") => ({
   id,
   name: "Tools",
-  description: "Tools for NyaTerm sessions.",
+  description: "Tools for ZzClawTerm sessions.",
   publisher: "example",
   tags: ["session"],
   source: "https://github.com/example/tools",
@@ -57,7 +57,7 @@ export const candidate = (
 ) => ({
   version,
   target,
-  url: "https://github.com/example/tools/releases/download/v1.0.0/tools.nyap",
+  url: "https://github.com/example/tools/releases/download/v1.0.0/tools.zzp",
   sha256: "a".repeat(64),
   size: 100,
   permissions: requested,
@@ -75,7 +75,7 @@ export const release = (
   permissions: requested,
   artifacts: targets.map((target) => ({
     target,
-    url: `https://github.com/nyakang/nyaterm-plugins/releases/download/plugin-example.tools-v${version}/${target}.nyap`,
+    url: `https://github.com/jackfahdinfork/zzclawterm-plugins/releases/download/plugin-example.tools-v${version}/${target}.zzp`,
     sha256: "b".repeat(64),
     size: 120,
     signingKeyId: testKey.id,

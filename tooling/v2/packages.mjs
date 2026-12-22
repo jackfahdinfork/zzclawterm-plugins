@@ -43,8 +43,8 @@ export function inspectArchive(binary, archive, listing, release) {
 
 export async function verifyPackages(catalog, binary, key) {
   for (const listing of catalog.extensions) for (const release of listing.releases) {
-    if (!key) throw new Error('NYATERM_EXTENSION_PUBLIC_KEY is required for package verification');
-    const temporary = mkdtempSync(path.join(tmpdir(), 'nyaterm-store-validate-'));
+    if (!key) throw new Error('ZZCLAWTERM_EXTENSION_PUBLIC_KEY is required for package verification');
+    const temporary = mkdtempSync(path.join(tmpdir(), 'zzclawterm-store-validate-'));
     try {
       const archive = path.join(temporary, 'extension.zip');
       writeFileSync(archive, await downloadArchive(release.artifact));

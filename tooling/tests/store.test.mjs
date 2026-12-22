@@ -15,7 +15,7 @@ test("repository starts with a deterministic, schema-valid empty catalog", () =>
   const { plugins } = validateRecords();
   const catalog = buildCatalog(plugins);
   schema("catalog", catalog);
-  assert.equal(catalog.repository.id, "nyaterm-official");
+  assert.equal(catalog.repository.id, "zzclawterm-official");
   assert.deepEqual(buildCatalog(plugins), catalog);
 });
 test("URL and permission validation reject credential URLs and wider origins", () => {

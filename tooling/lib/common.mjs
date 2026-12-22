@@ -23,7 +23,7 @@ for (const file of ["candidate", "listing", "release", "catalog"])
   ajv.addSchema(read(`${paths.schemas}/${file}.schema.json`));
 export function schema(name, value) {
   const check = ajv.getSchema(
-    `https://nyaterm.app/schemas/store/${name}.schema.json`,
+    `https://zzclawterm.app/schemas/store/${name}.schema.json`,
   );
   if (!check(value))
     throw new Error(`${name}: ${ajv.errorsText(check.errors)}`);
@@ -72,14 +72,14 @@ export function samePermissions(a, b) {
 }
 
 export function inspect(file) {
-  const binary = process.env.NYATERM_PLUGIN_CLI;
+  const binary = process.env.ZZCLAWTERM_PLUGIN_CLI;
   if (!binary)
     throw new Error(
-      "Set NYATERM_PLUGIN_CLI to the trusted nyaterm-plugin binary",
+      "Set ZZCLAWTERM_PLUGIN_CLI to the trusted zzclawterm-plugin binary",
     );
   const result = spawnSync(
     binary,
-    ["inspect", file, process.env.NYATERM_APP_VERSION ?? "1.2.12"],
+    ["inspect", file, process.env.ZZCLAWTERM_APP_VERSION ?? "1.2.12"],
     { encoding: "utf8", windowsHide: true, maxBuffer: 2 * 1024 * 1024 },
   );
   if (result.error || result.status !== 0)

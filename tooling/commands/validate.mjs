@@ -20,7 +20,7 @@ schema("catalog", actual);
 if (JSON.stringify(expected) !== JSON.stringify(actual))
   throw new Error("Catalog is stale; run npm run catalog");
 if (process.argv.includes("--packages")) {
-  const work = mkdtempSync(path.join(os.tmpdir(), "nyaterm-store-"));
+  const work = mkdtempSync(path.join(os.tmpdir(), "zzclawterm-store-"));
   try {
     for (const plugin of plugins) {
       for (const release of [
@@ -35,7 +35,7 @@ if (process.argv.includes("--packages")) {
         ...(plugin.candidates ?? []),
       ]) {
         const bytes = await download(release);
-        const file = path.join(work, "candidate.nyap");
+        const file = path.join(work, "candidate.zzp");
         writeFileSync(file, bytes);
         // Validate and bound the ZIP in Rust before any JS decompression.
         const preview = inspect(file);

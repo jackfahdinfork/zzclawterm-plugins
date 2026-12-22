@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://nyaterm.app/schemas/store/release.schema.json",
+  "$id": "https://zzclawterm.app/schemas/store/release.schema.json",
   "type": "object",
   "additionalProperties": false,
   "properties": {

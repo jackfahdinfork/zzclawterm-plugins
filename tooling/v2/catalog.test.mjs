@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-const fixture = () => ({ id: 'example', name: 'Example', description: '', publisher: 'nyakang', releases: [{
+const fixture = () => ({ id: 'example', name: 'Example', description: '', publisher: 'example', releases: [{
   version: '1.0.0', host_version: '>=2.0.8', api_version: '2.0.0', capabilities: ['network'],
   artifact: { url: 'https://example.com/a.zip', sha256: 'a'.repeat(64), size: 1, signature: 'fixture' },
 }] });
@@ -16,7 +16,7 @@ test('accepts V2 capabilities and rejects old permissions', () => {
   assert.throws(() => validateListing(old));
 });
 test('rejects reserved helpers, duplicate releases and insecure URLs', () => {
-  const reserved = fixture(); reserved.id = 'nyaterm-native-rdp';
+  const reserved = fixture(); reserved.id = 'zzclawterm-native-rdp';
   assert.throws(() => validateListing(reserved));
   const duplicate = fixture(); duplicate.releases.push(duplicate.releases[0]);
   assert.throws(() => validateListing(duplicate));
@@ -42,10 +42,10 @@ test('rejects unknown fields, duplicate capabilities, credentials and fragments'
 
 test('nonempty generated catalog uses the actual Rust client contract', () => {
   const catalog = { catalog_version: 2, extensions: [validateListing(fixture())] };
-  if (process.env.NYATERM_TEST_CATALOG_OUTPUT) writeFileSync(process.env.NYATERM_TEST_CATALOG_OUTPUT, JSON.stringify(catalog));
-  const binary = process.env.NYATERM_PLUGIN_CLI;
+  if (process.env.ZZCLAWTERM_TEST_CATALOG_OUTPUT) writeFileSync(process.env.ZZCLAWTERM_TEST_CATALOG_OUTPUT, JSON.stringify(catalog));
+  const binary = process.env.ZZCLAWTERM_PLUGIN_CLI;
   if (!binary) return;
-  const directory = mkdtempSync(path.join(tmpdir(), 'nyaterm-catalog-test-'));
+  const directory = mkdtempSync(path.join(tmpdir(), 'zzclawterm-catalog-test-'));
   try {
     const file = path.join(directory, 'catalog.json');
     writeFileSync(file, JSON.stringify(catalog));

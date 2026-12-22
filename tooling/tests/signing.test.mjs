@@ -18,7 +18,7 @@ import { candidate, createStore, putExtension } from "./fixtures.mjs";
 
 test(
   "real author pack -> isolated key initialization -> selective signing -> catalog package validation",
-  { skip: !process.env.NYATERM_PLUGIN_CLI },
+  { skip: !process.env.ZZCLAWTERM_PLUGIN_CLI },
   (t) => {
     const store = createStore(t, true);
     store.put(paths.keys, { version: 1, keys: [] });
@@ -35,9 +35,9 @@ test(
       permissions: ["session.read"],
     };
     writeFileSync(path.join(source, "manifest.json"), JSON.stringify(manifest));
-    const candidateFile = path.join(store.temp, "candidate.nyap");
+    const candidateFile = path.join(store.temp, "candidate.zzp");
     const pack = spawnSync(
-      process.env.NYATERM_PLUGIN_CLI,
+      process.env.ZZCLAWTERM_PLUGIN_CLI,
       ["pack", source, candidateFile, "1.2.12"],
       {
         encoding: "utf8",
@@ -59,7 +59,7 @@ test(
     const remainingBefore = readFileSync(path.join(store.base, remainingPath));
     const trust = path.join(
       store.temp,
-      "platform/src-tauri/crates/nyaterm-plugin-runtime/src/trust.rs",
+      "platform/src-tauri/crates/zzclawterm-plugin-runtime/src/trust.rs",
     );
     mkdirSync(path.dirname(trust), { recursive: true });
     writeFileSync(
@@ -87,22 +87,22 @@ test(
     const keys = read(paths.keys, store.base);
     assert.ok(readFileSync(trust, "utf8").includes(keys.keys[0].publicKey));
     const output = path.join(store.temp, "signed");
-    const signedFile = path.join(output, "example.tools-1.0.0-universal.nyap");
+    const signedFile = path.join(output, "example.tools-1.0.0-universal.zzp");
     const mock = path.join(store.temp, "mock-download.mjs");
     writeFileSync(
       mock,
       `import { readFileSync } from "node:fs";
 globalThis.fetch = async (url) => {
-  const bytes = readFileSync(String(url).includes("nyaterm-plugins/releases") ? process.env.NYATERM_TEST_SIGNED_PACKAGE : process.env.NYATERM_TEST_PACKAGE);
+  const bytes = readFileSync(String(url).includes("zzclawterm-plugins/releases") ? process.env.ZZCLAWTERM_TEST_SIGNED_PACKAGE : process.env.ZZCLAWTERM_TEST_PACKAGE);
   return new Response(bytes, { status: 200, headers: { "content-length": String(bytes.length) } });
 };
 `,
     );
     const env = {
       NODE_OPTIONS: `--import=${pathToFileURL(mock).href}`,
-      NYATERM_TEST_PACKAGE: candidateFile,
-      NYATERM_TEST_SIGNED_PACKAGE: signedFile,
-      NYATERM_STORE_SIGNING_KEY: readFileSync(privateFile, "utf8"),
+      ZZCLAWTERM_TEST_PACKAGE: candidateFile,
+      ZZCLAWTERM_TEST_SIGNED_PACKAGE: signedFile,
+      ZZCLAWTERM_STORE_SIGNING_KEY: readFileSync(privateFile, "utf8"),
     };
     const sign = (target, version = "1.0.0") =>
       run(
@@ -155,7 +155,7 @@ globalThis.fetch = async (url) => {
     // Refuse to overwrite an existing output asset before consuming its submission.
     const linuxAsset = path.join(
       output,
-      "example.tools-1.0.0-linux-x86_64.nyap",
+      "example.tools-1.0.0-linux-x86_64.zzp",
     );
     writeFileSync(linuxAsset, "existing asset");
     signed = sign("linux-x86_64");

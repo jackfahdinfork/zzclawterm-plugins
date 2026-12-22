@@ -32,32 +32,32 @@ jobs:
       - run: npm run validate
       - name: Require an explicitly reviewed platform revision
         env:
-          VALIDATOR_REF: ${{ vars.NYATERM_VALIDATOR_REF }}
+          VALIDATOR_REF: ${{ vars.ZZCLAWTERM_VALIDATOR_REF }}
         run: test "${#VALIDATOR_REF}" -eq 40 && [[ "$VALIDATOR_REF" =~ ^[0-9a-f]+$ ]]
       - uses: actions/checkout@v4
         with:
-          repository: nyakang/nyaterm
-          ref: ${{ vars.NYATERM_VALIDATOR_REF }}
+          repository: jackfahdin/ZzClawTerm
+          ref: ${{ vars.ZZCLAWTERM_VALIDATOR_REF }}
           path: work/platform
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.99.1
-      - run: cargo build --locked --manifest-path work/platform/Cargo.toml -p nyaterm-plugin-host --bin nyaterm-plugin-tool
+      - run: cargo build --locked --manifest-path work/platform/Cargo.toml -p zzclawterm-plugin-host --bin zzclawterm-plugin-tool
       - run: sudo apt-get update && sudo apt-get install -y minisign
       - name: Sign reviewed immutable archive
         env:
           PLUGIN_ID: ${{ inputs.plugin }}
           PLUGIN_VERSION: ${{ inputs.version }}
-          NYATERM_STORE_SIGNING_KEY: ${{ secrets.NYATERM_STORE_SIGNING_KEY }}
-          NYATERM_EXTENSION_PUBLIC_KEY: ${{ vars.NYATERM_EXTENSION_PUBLIC_KEY }}
-          NYATERM_PLUGIN_CLI: ${{ github.workspace }}/work/platform/target/debug/nyaterm-plugin-tool
+          ZZCLAWTERM_STORE_SIGNING_KEY: ${{ secrets.ZZCLAWTERM_STORE_SIGNING_KEY }}
+          ZZCLAWTERM_EXTENSION_PUBLIC_KEY: ${{ vars.ZZCLAWTERM_EXTENSION_PUBLIC_KEY }}
+          ZZCLAWTERM_PLUGIN_CLI: ${{ github.workspace }}/work/platform/target/debug/zzclawterm-plugin-tool
         run: |
           umask 077
           KEY_FILE=$(mktemp)
           trap 'rm -f "$KEY_FILE"' EXIT
-          printf '%s' "$NYATERM_STORE_SIGNING_KEY" > "$KEY_FILE"
-          export NYATERM_STORE_KEY_FILE="$KEY_FILE"
+          printf '%s' "$ZZCLAWTERM_STORE_SIGNING_KEY" > "$KEY_FILE"
+          export ZZCLAWTERM_STORE_KEY_FILE="$KEY_FILE"
           node tooling/v2/sign.mjs "$PLUGIN_ID" "$PLUGIN_VERSION" work/signed
       - name: Publish immutable artifact
         env:
@@ -66,7 +66,7 @@ jobs:
           TAG=$(node -p "JSON.parse(require('fs').readFileSync('work/signed/release.json')).tag")
           ASSET=$(node -p "JSON.parse(require('fs').readFileSync('work/signed/release.json')).asset")
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --notes "Reviewed NyaTerm extension v2."
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --notes "Reviewed ZzClawTerm extension v2."
           fi
           gh release upload "$TAG" "work/signed/$ASSET" "work/signed/$ASSET.minisig"
       - uses: actions/upload-artifact@v4

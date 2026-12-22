@@ -224,7 +224,7 @@ export function buildCatalog(plugins) {
     .sort();
   const catalog = {
     catalogVersion: 1,
-    repository: { id: "nyaterm-official", name: "NyaTerm Plugin Store" },
+    repository: { id: "zzclawterm-official", name: "ZzClawTerm Plugin Store" },
     generatedAt: dates.at(-1) ?? "2026-10-03T00:00:00Z",
     plugins: published,
   };

@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "NyaTerm extension catalog v2",
+  "title": "ZzClawTerm extension catalog v2",
   "type": "object",
   "additionalProperties": false,
   "required": [

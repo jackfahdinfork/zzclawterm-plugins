@@ -18,29 +18,29 @@ jobs:
       - run: npm test
       - run: npm run validate
       - name: Check reviewed validator revision
-        if: vars.NYATERM_VALIDATOR_REF != ''
+        if: vars.ZZCLAWTERM_VALIDATOR_REF != ''
         env:
-          VALIDATOR_REF: ${{ vars.NYATERM_VALIDATOR_REF }}
+          VALIDATOR_REF: ${{ vars.ZZCLAWTERM_VALIDATOR_REF }}
         run: test "${#VALIDATOR_REF}" -eq 40 && [[ "$VALIDATOR_REF" =~ ^[0-9a-f]+$ ]]
       - uses: actions/checkout@v4
-        if: vars.NYATERM_VALIDATOR_REF != ''
+        if: vars.ZZCLAWTERM_VALIDATOR_REF != ''
         with:
-          repository: nyakang/nyaterm
-          ref: ${{ vars.NYATERM_VALIDATOR_REF }}
+          repository: jackfahdin/ZzClawTerm
+          ref: ${{ vars.ZZCLAWTERM_VALIDATOR_REF }}
           path: work/platform
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@master
-        if: vars.NYATERM_VALIDATOR_REF != ''
+        if: vars.ZZCLAWTERM_VALIDATOR_REF != ''
         with:
           toolchain: 1.99.1
       - name: Build reviewed inspector
-        if: vars.NYATERM_VALIDATOR_REF != ''
-        run: cargo build --locked --manifest-path work/platform/Cargo.toml -p nyaterm-plugin-host --bin nyaterm-plugin-tool
+        if: vars.ZZCLAWTERM_VALIDATOR_REF != ''
+        run: cargo build --locked --manifest-path work/platform/Cargo.toml -p zzclawterm-plugin-host --bin zzclawterm-plugin-tool
       - name: Cross-repository contract and package validation
-        if: vars.NYATERM_VALIDATOR_REF != ''
+        if: vars.ZZCLAWTERM_VALIDATOR_REF != ''
         env:
-          NYATERM_PLUGIN_CLI: ${{ github.workspace }}/work/platform/target/debug/nyaterm-plugin-tool
-          NYATERM_EXTENSION_PUBLIC_KEY: ${{ vars.NYATERM_EXTENSION_PUBLIC_KEY }}
+          ZZCLAWTERM_PLUGIN_CLI: ${{ github.workspace }}/work/platform/target/debug/zzclawterm-plugin-tool
+          ZZCLAWTERM_EXTENSION_PUBLIC_KEY: ${{ vars.ZZCLAWTERM_EXTENSION_PUBLIC_KEY }}
         run: |
           sudo apt-get update && sudo apt-get install -y minisign
           npm test

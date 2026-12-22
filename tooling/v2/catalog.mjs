@@ -14,7 +14,7 @@ const validId = id => typeof id === 'string' && idPattern.test(id) && !/^(con|pr
 
 export function validateListing(listing) {
   fields(listing, ['id', 'name', 'description', 'publisher', 'releases']);
-  assert(listing && validId(listing.id) && !listing.id.startsWith('nyaterm-native-'), 'Invalid or reserved extension ID');
+  assert(listing && validId(listing.id) && !listing.id.startsWith('zzclawterm-native-'), 'Invalid or reserved extension ID');
   assert(typeof listing.name === 'string' && listing.name.length > 0 && utf8(listing.name) <= 160, 'Invalid extension name');
   assert(typeof listing.description === 'string' && utf8(listing.description) <= 4096, 'Invalid description');
   assert(typeof listing.publisher === 'string' && validId(listing.publisher), 'Invalid publisher');

@@ -98,5 +98,5 @@ writeFileSync(
   ),
 );
 process.stdout.write(
-  `Public key pinned in Store metadata and client. Private key saved outside Git: ${output}\nConfigure plugin-signing environment reviewers before uploading NYATERM_STORE_SIGNING_KEY.\n`,
+  `Public key pinned in Store metadata and client. Private key saved outside Git: ${output}\nConfigure plugin-signing environment reviewers before uploading ZZCLAWTERM_STORE_SIGNING_KEY.\n`,
 );

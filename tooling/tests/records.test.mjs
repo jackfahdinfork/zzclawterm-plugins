@@ -75,9 +75,9 @@ test("catalog aggregates versions and targets deterministically without modifyin
     before,
   );
   // Optional artifact for the host's Rust Catalog::parse interoperability check.
-  if (process.env.NYATERM_TEST_CATALOG_OUTPUT)
+  if (process.env.ZZCLAWTERM_TEST_CATALOG_OUTPUT)
     writeFileSync(
-      process.env.NYATERM_TEST_CATALOG_OUTPUT,
+      process.env.ZZCLAWTERM_TEST_CATALOG_OUTPUT,
       `${JSON.stringify(catalog, null, 2)}\n`,
     );
 });
