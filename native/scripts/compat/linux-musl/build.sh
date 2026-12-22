@@ -143,7 +143,7 @@ if [ "$COMPONENT" != "android" ]; then
   mkdir -p dist
   python3 scripts/release/components.py package \
     --component "$COMPONENT" --target "$TARGET" --runtime musl \
-    --host-version "${HOST_VERSION:->=2.0.8, <3}" --archive "$ARCHIVE"
+    --host-version "${HOST_VERSION:?set the tested ZzClawTerm version requirement}" --archive "$ARCHIVE"
   echo "packaged: $ARCHIVE ($(du -h "$ARCHIVE" | cut -f1))"
 fi
 echo "override hint: NYATERM_$(echo "$COMPONENT" | tr a-z A-Z)_HELPER=\"$HELPER\""

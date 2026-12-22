@@ -10,7 +10,8 @@ on:
     inputs:
       host_version:
         type: string
-        default: ">=2.0.9, <3"
+        required: true
+# Standalone smoke builds have no tested host. Release callers supply host_version.
 permissions:
   contents: read
 jobs:
@@ -24,7 +25,7 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 30
     env:
-      HOST_VERSION: ${{ inputs.host_version || '>=2.0.9, <3' }}
+      HOST_VERSION: ${{ inputs.host_version || '=0.0.0' }}
     defaults:
       run:
         working-directory: native
@@ -62,7 +63,7 @@ jobs:
     container: ubuntu:22.04
     timeout-minutes: 35
     env:
-      HOST_VERSION: ${{ inputs.host_version || '>=2.0.9, <3' }}
+      HOST_VERSION: ${{ inputs.host_version || '=0.0.0' }}
       GDK_BACKEND: x11
       LIBGL_ALWAYS_SOFTWARE: '1'
       # Xvfb has no hardware buffer sharing. Keep WebKit on software rendering.

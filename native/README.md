@@ -130,8 +130,9 @@ Never point a production helper at the synthetic test endpoint: that option exis
 only with the default-off test-support feature.
 
 ```sh
+# Set HOST_VERSION to a tested ZzClawTerm SemVer requirement before packaging.
 python scripts/release/components.py build --component vnc --target x86_64-pc-windows-msvc
-python scripts/release/components.py package --component vnc --target x86_64-pc-windows-msvc --runtime windows-msvc --host-version ">=2.0.8, <3" --archive dist/vnc.zip
+python scripts/release/components.py package --component vnc --target x86_64-pc-windows-msvc --runtime windows-msvc --host-version "$HOST_VERSION" --archive dist/vnc.zip
 ```
 
 Android packages own adb, FFmpeg and the embedded scrcpy server. SPICE packages own
@@ -180,7 +181,7 @@ challenge before platform builds; it does not publish objects.
 2. Increment only its `crates/nyaterm-<component>-helper/Cargo.toml` version and
    update `Cargo.lock`. Merge the reviewed change into main.
 3. Dispatch **Official native components** with `publish=false`, the component
-   and a tested application SemVer range (initial default `>=2.0.8, <3`). All six
+   and an explicit, tested ZzClawTerm SemVer range. All six
    normal targets and x64 glibc 2.31 must pass, plus x64 musl for RDP/VNC.
    Unsigned build artifacts cannot be
    imported by production NyaTerm.

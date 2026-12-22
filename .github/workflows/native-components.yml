@@ -10,8 +10,7 @@ on:
         type: boolean
         default: false
       host_version:
-        description: Compatible NyaTerm SemVer requirement
-        default: '>=2.0.8, <3'
+        description: Tested ZzClawTerm SemVer requirement
         required: true
 
 permissions:

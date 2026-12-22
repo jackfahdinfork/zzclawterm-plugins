@@ -77,6 +77,8 @@ def validate_manifest(manifest: dict) -> None:
     expected = {"schema_version", "component", "component_version", "host_version", "ipc_version", "runtime", "build_id", "target", "entry", "files"}
     if set(manifest) != expected or manifest["schema_version"] != 2 or manifest["component"] not in IDS:
         raise ValueError("unsupported native manifest")
+    if not isinstance(manifest["host_version"], str) or not manifest["host_version"].strip():
+        raise ValueError("missing host version requirement")
     if not VERSION.fullmatch(manifest["component_version"]) or not re.fullmatch(r"[0-9a-f]{40}", manifest["build_id"]):
         raise ValueError("invalid component identity")
     if not re.fullmatch(r"[a-zA-Z0-9_.-]+", manifest["runtime"]) or not re.fullmatch(r"[a-zA-Z0-9_-]+", manifest["target"]):
@@ -288,7 +290,7 @@ def main() -> None:
     parser.add_argument("--component", choices=IDS)
     parser.add_argument("--target")
     parser.add_argument("--runtime")
-    parser.add_argument("--host-version", default=">=2.0.8, <3")
+    parser.add_argument("--host-version", help="Tested ZzClawTerm SemVer requirement for package")
     parser.add_argument("--archive", type=Path)
     args = parser.parse_args()
     if args.operation in ("inspect", "sign"):
@@ -332,6 +334,8 @@ def main() -> None:
         return
     if not args.runtime or not args.archive:
         parser.error("runtime and archive are required for packaging")
+    if not args.host_version or not args.host_version.strip():
+        parser.error("package requires an explicit --host-version")
     version = component_version(args.component)
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     with tempfile.TemporaryDirectory(prefix="native-package-") as temporary:

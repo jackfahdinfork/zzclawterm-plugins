@@ -75,6 +75,9 @@ class ComponentsTests(unittest.TestCase):
                 write_package(payload, archive, "vnc", "1.0.3", "=0.2.3", target, runtime, "a" * 40)
                 manifest, files = inspect(archive)
                 entry = "zzclawterm-vnc-helper" + suffix
+                self.assertEqual(manifest["host_version"], "=0.2.3")
+                with self.assertRaisesRegex(ValueError, "host version"):
+                    components.validate_manifest(dict(manifest, host_version=" "))
                 self.assertEqual(manifest["entry"], entry)
                 self.assertEqual(files[entry], binary.read_bytes())
                 self.assertNotIn(binary.name, files)
