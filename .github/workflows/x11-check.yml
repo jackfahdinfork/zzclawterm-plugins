@@ -4,7 +4,7 @@ on:
     branches: [feat/x11-runtime]
     paths: ['native/**', '.github/workflows/x11-check.yml']
   pull_request:
-    paths: ['native/crates/nyaterm-x11-helper/**', 'native/scripts/release/*x11*', '.github/workflows/x11-check.yml']
+    paths: ['native/crates/zzclawterm-x11-helper/**', 'native/scripts/release/*x11*', '.github/workflows/x11-check.yml']
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -51,9 +51,9 @@ jobs:
         shell: pwsh
         run: |
           $env:PATH += ';C:\Program Files\NASM;C:\Strawberry\perl\bin;C:\Strawberry\c\bin;C:\Program Files\Git\usr\bin'
-          cargo test --locked -p nyaterm-native-protocol -p nyaterm-x11-helper
+          cargo test --locked -p zzclawterm-native-protocol -p zzclawterm-x11-helper
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo build --locked --release --target x86_64-pc-windows-msvc -p nyaterm-x11-helper
+          cargo build --locked --release --target x86_64-pc-windows-msvc -p zzclawterm-x11-helper
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python scripts/release/components.py package --component x11 --target x86_64-pc-windows-msvc --runtime windows-msvc --host-version "$env:HOST_VERSION" --archive target/x11-component.zip
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

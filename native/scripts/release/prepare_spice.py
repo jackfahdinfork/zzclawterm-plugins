@@ -20,7 +20,7 @@ import tempfile
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[2]
-STAGING = Path(os.environ.get("NYATERM_SPICE_DEPS_DIR", ROOT / "target/spice-deps")).resolve()
+STAGING = Path(os.environ.get("ZZCLAWTERM_SPICE_DEPS_DIR", ROOT / "target/spice-deps")).resolve()
 LOCK_PATH = Path(__file__).with_name("spice-windows-lock.json")
 SOURCES_PATH = Path(__file__).with_name("spice-sources.json")
 WINDOWS_TARGETS = {
@@ -273,7 +273,7 @@ def prepare_windows(target: str) -> Path:
         manifest = verify_runtime(output, target)
         if manifest.get("lock_sha256") == sha256(LOCK_PATH.read_bytes()):
             return output
-        raise ValueError("SPICE runtime cache uses another lock; use a fresh NYATERM_SPICE_DEPS_DIR")
+        raise ValueError("SPICE runtime cache uses another lock; use a fresh ZZCLAWTERM_SPICE_DEPS_DIR")
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".prepare-", dir=output.parent) as temporary:
         staging = Path(temporary) / "spice"
@@ -300,7 +300,7 @@ def prepare_windows(target: str) -> Path:
         (staging / "openssl.cnf").write_text(
             "# Use only OpenSSL's builtin default provider.\n", encoding="utf-8")
         (staging / "NOTICE.txt").write_text(
-            "NyaTerm SPICE native runtime\n\n"
+            "ZzClawTerm SPICE native runtime\n\n"
             "Libraries are dynamically loaded from this directory and can be replaced\n"
             "with ABI-compatible builds. SOURCE.json records archive hashes, licenses,\n"
             "upstream projects and MSYS2 build recipes. License texts are in licenses/.\n"
@@ -340,11 +340,11 @@ def main() -> None:
             manifest = verify_runtime(runtime, target)
             inventories[target] = sorted("spice/" + name for name in [*manifest["files"], "SOURCE.json"])
         data["spice_files"] = inventories
-        if "nyaterm-spice-helper.exe" not in data["helper_files"]:
-            data["helper_files"].append("nyaterm-spice-helper.exe")
+        if "zzclawterm-spice-helper.exe" not in data["helper_files"]:
+            data["helper_files"].append("zzclawterm-spice-helper.exe")
         contract.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     else:
-        print("NYATERM_SPICE_RUNTIME=" + str(prepare(args.target)))
+        print("ZZCLAWTERM_SPICE_RUNTIME=" + str(prepare(args.target)))
 
 
 def prepare(target: str) -> Path:

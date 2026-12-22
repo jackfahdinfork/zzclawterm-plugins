@@ -41,9 +41,9 @@ def prepare(target: str) -> Path:
     subprocess.run(["git", "checkout", "--detach", REVISION], cwd=source, check=True)
     env = os.environ.copy()
     env.update(MHMAKECONF=str(source), PYTHON3=sys.executable, IS64="1", CL=env.get("CL", "") + " /FS")
-    bash = Path(os.environ.get("NYATERM_BUILD_BASH", "C:/Program Files/Git/usr/bin/bash.exe"))
+    bash = Path(os.environ.get("ZZCLAWTERM_BUILD_BASH", "C:/Program Files/Git/usr/bin/bash.exe"))
     if not bash.is_file():
-        raise RuntimeError("Set NYATERM_BUILD_BASH to a native Git/MSYS Bash executable")
+        raise RuntimeError("Set ZZCLAWTERM_BUILD_BASH to a native Git/MSYS Bash executable")
     env["POSIX_SHELL"] = '"' + str(bash) + '"'
     jobs = str(min(os.cpu_count() or 2, 8))
     def run(command, directory=source):
@@ -58,7 +58,7 @@ def prepare(target: str) -> Path:
     def openssl_tree(revision):
         return subprocess.check_output(["git", "rev-parse", revision + ":openssl"], cwd=source, text=True).strip()
     configuration = dict(source_tree=openssl_tree(REVISION), compiler=env.get("VCToolsVersion"), cl=env["CL"])
-    configured = openssl / "nyaterm-configuration.json"
+    configured = openssl / "zzclawterm-configuration.json"
     previous = json.loads(configured.read_text()) if configured.is_file() else None
     if previous and "revision" in previous:
         previous["source_tree"] = openssl_tree(previous.pop("revision"))

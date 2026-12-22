@@ -16,13 +16,13 @@ NyaTerm v2.1.7 锁定 `5ee34927b306d0141d6ca91b5eb9f1bb67df86ab`。逐项核对�
 
 1. 先提供 Picky，再提供 SSPI。Cargo 只采纳消费方根工作区的补丁，升级时同步 SSPI 和这里的四项 Picky 声明。IronRDP、VNC 可独立准备。
 2. 四个 revision 都能从组织远端获取后，在干净缓存复验此工作区。首次正常推送产品分支，保留被消费的提交和不可移动的版本标签。修改补丁时先保存旧队列、基线和远端 SHA；依赖库只快进原作者镜像，再用 `git rebase --onto <新基线> <旧基线> zzclawterm` 重放，检查 `git range-diff` 和回归测试。已发布的队列如需重写，使用 `git push --force-with-lease=refs/heads/zzclawterm:<旧远端完整SHA> origin zzclawterm:refs/heads/zzclawterm`。
-3. 插件产品仓以后逐项评估 NyaTerm 改动，独立维护发布线。宿主最后固定本仓完整 revision，只链接 `nyaterm-native-protocol`，解码器保留在独立进程。
+3. 插件产品仓以后逐项评估 NyaTerm 改动，独立维护发布线。宿主最后固定本仓完整 revision，只链接 `zzclawterm-native-protocol`，解码器保留在独立进程。
 
-## 与现有宿主的边界
+## ZzClawTerm 宿主与组件
 
-- 对照 ZzClawTerm `eee1afd` 和个人插件仓 `da911888`：Cargo 仍生成 `nyaterm-<组件>-helper`，打包时按宿主校验规则写入 `zzclawterm-<组件>-helper`，Windows 追加 `.exe`。调试时用宿主的 `ZZCLAWTERM_*_HELPER` 指向构建文件。Android 测试端点检查覆盖两种名称。
-- 原有五类组件 IPC 版本不变：RDP/VNC 13、Android 6、SPICE/X11 1。新增的光标编码入口保持线格式，SPICE 选择性显示需先协商能力。旧宿主不识别 Browser、MTP，后续单独接入。插件 v2 ABI、签名根和已签目录不在本轮修改范围。
-- 正式打包显式传入 `--host-version`；不要沿用 NyaTerm 的 2.x 范围。独立 Browser、X11 检查的 `=0.0.0` 只供冒烟构建。签名与发布仍受原工作流的 main 限制；发布前需独立确认组织签名、下载域名、索引、宿主验签和回滚。上游发布脚本仍指向 NyaTerm 服务，不能用于组织发布。Windows X11 仍使用固定的 nyakang/vcxsrv，替换运行时另行验收。
+- 协议包和七个助手统一使用 `zzclawterm-` 前缀，Cargo 输出与组件清单入口一致。Windows 追加 `.exe`。宿主使用 `ZZCLAWTERM_*_HELPER` 指定调试程序；Android 带测试端点的构建禁止打包。
+- 只改命名和构建、发布标识，保留各助手的 IPC 版本及原有能力协商。生产发布仍由受保护的 main 工作流执行，必须单独配置下载域名、存储桶和签名，再验证宿主验签与回滚。Windows X11 固定使用 nyakang/vcxsrv 的原始来源和许可说明。
+- 本次在 Linux x86_64 上用 Rust 1.100.1 验证 8 个包的构建、Clippy 与完整测试。浏览器使用独立 D-Bus 会话、Xvfb 和 `GDK_BACKEND=x11 WEBKIT_DISABLE_DMABUF_RENDERER=1`。Python 打包测试通过，Windows 专用测试未运行。
 
 ## 首轮验证
 
@@ -30,7 +30,7 @@ NyaTerm v2.1.7 锁定 `5ee34927b306d0141d6ca91b5eb9f1bb67df86ab`。逐项核对�
 
 ```sh
 cargo build --locked --workspace
-dbus-run-session -- xvfb-run -a cargo test --locked --workspace --all-targets --features nyaterm-android-helper/test-support -- --test-threads=1
+dbus-run-session -- xvfb-run -a cargo test --locked --workspace --all-targets --features zzclawterm-android-helper/test-support -- --test-threads=1
 cargo fmt --all -- --check
 cargo clippy --locked --workspace --all-targets
 python3 -m unittest discover -s scripts/tests

@@ -26,7 +26,7 @@ class PublicVerificationTests(unittest.TestCase):
 
     def test_package_size_mismatch_rejected_before_manifest_use(self):
         releases = [dict(component="vnc", version="1.0.0", target=t, runtime=r,
-                         url="https://downloads.nyaterm.app/native/v1/test.zip", size=100, sha256="a" * 64)
+                         url="https://downloads.zzclawterm.app/native/v1/test.zip", size=100, sha256="a" * 64)
                     for t, r in verify_public.component_platforms("vnc")]
         def download(url, path, limit):
             if url == verify_public.INDEX:
@@ -47,7 +47,7 @@ class PublicVerificationTests(unittest.TestCase):
         payload = b"signed-package"
         release = dict(component="x11", version="1.0.0", host_version=">=2.0.8", ipc_version=1,
                        target="x86_64-pc-windows-msvc", runtime="windows-msvc",
-                       url="https://downloads.nyaterm.app/native/v1/x11/component.zip",
+                       url="https://downloads.zzclawterm.app/native/v1/x11/component.zip",
                        size=len(payload), sha256=verify_public.digest(payload))
         manifest = dict(release, component_version="1.0.0")
         index_url = verify_public.INDEX.replace("/index.json", "/x11/index.json")

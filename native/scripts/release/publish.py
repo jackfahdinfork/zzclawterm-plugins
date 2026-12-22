@@ -23,7 +23,7 @@ def component_index_key(component):
 
 class R2:
     def __init__(self):
-        self.bucket = os.environ.get("R2_BUCKET", "nyaterm")
+        self.bucket = os.environ.get("R2_BUCKET", "zzclawterm")
         self.endpoint = os.environ["R2_ENDPOINT"]
         if not re.fullmatch(r"https://[a-zA-Z0-9]+\.r2\.cloudflarestorage\.com", self.endpoint):
             raise ValueError("invalid R2 endpoint")
@@ -61,7 +61,7 @@ def release_record(path: Path) -> tuple[str, dict]:
     key = f"native/v1/{manifest['component']}/{manifest['component_version']}/{manifest['target']}/{manifest['runtime']}/component.zip"
     return key, dict(component=manifest["component"], version=manifest["component_version"], host_version=manifest["host_version"],
                      ipc_version=manifest["ipc_version"], target=manifest["target"], runtime=manifest["runtime"],
-                     url="https://downloads.nyaterm.app/" + key, size=path.stat().st_size, sha256=digest(path.read_bytes()))
+                     url="https://downloads.zzclawterm.app/" + key, size=path.stat().st_size, sha256=digest(path.read_bytes()))
 
 
 def identity(release):

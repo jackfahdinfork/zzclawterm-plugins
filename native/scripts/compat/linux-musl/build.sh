@@ -112,9 +112,9 @@ export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-$(nproc 2>/dev/null || echo 4)}"
 # 2. Build. Dependencies are already provided by the image / local flow: vnc
 #    has none, rdp links static alsa, android links static ffmpeg.
 # ---------------------------------------------------------------------------
-cargo build --locked --release --target "$TARGET" -p "nyaterm-$COMPONENT-helper"
+cargo build --locked --release --target "$TARGET" -p "zzclawterm-$COMPONENT-helper"
 
-HELPER="$CARGO_TARGET_DIR/$TARGET/release/nyaterm-$COMPONENT-helper"
+HELPER="$CARGO_TARGET_DIR/$TARGET/release/zzclawterm-$COMPONENT-helper"
 test -f "$HELPER"
 echo "built: $HELPER ($(du -h "$HELPER" | cut -f1))"
 
@@ -146,4 +146,4 @@ if [ "$COMPONENT" != "android" ]; then
     --host-version "${HOST_VERSION:?set the tested ZzClawTerm version requirement}" --archive "$ARCHIVE"
   echo "packaged: $ARCHIVE ($(du -h "$ARCHIVE" | cut -f1))"
 fi
-echo "override hint: NYATERM_$(echo "$COMPONENT" | tr a-z A-Z)_HELPER=\"$HELPER\""
+echo "override hint: ZZCLAWTERM_$(echo "$COMPONENT" | tr a-z A-Z)_HELPER=\"$HELPER\""

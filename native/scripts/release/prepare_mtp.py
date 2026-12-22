@@ -17,7 +17,7 @@ SOURCES = (
 )
 
 def prefix(target):
-    return Path(os.environ.get("NYATERM_MTP_DEPS_DIR", ROOT / "target" / "mtp-deps")) / target
+    return Path(os.environ.get("ZZCLAWTERM_MTP_DEPS_DIR", ROOT / "target" / "mtp-deps")) / target
 
 
 def environment(target):

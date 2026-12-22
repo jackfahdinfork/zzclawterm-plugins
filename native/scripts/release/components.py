@@ -37,7 +37,7 @@ VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?
 
 
 def component_version(component: str) -> str:
-    manifest = ROOT / f"crates/nyaterm-{component}-helper/Cargo.toml"
+    manifest = ROOT / f"crates/zzclawterm-{component}-helper/Cargo.toml"
     version = tomllib.loads(manifest.read_text(encoding="utf-8"))["package"]["version"]
     if not VERSION.fullmatch(version):
         raise ValueError("invalid component version")
@@ -62,7 +62,7 @@ def digest(data: bytes) -> str:
 
 
 def ipc_version(component: str) -> int:
-    source = ROOT / "crates/nyaterm-native-protocol/src"
+    source = ROOT / "crates/zzclawterm-native-protocol/src"
     path = source / ({"android": "android/ipc.rs", "spice": "spice/protocol.rs", "x11": "x11.rs", "browser": "browser/mod.rs", "mtp": "mtp.rs"}.get(component, "protocol.rs"))
     name = "MTP_PROTOCOL_VERSION" if component == "mtp" else "X11_PROTOCOL_VERSION" if component == "x11" else "SPICE_PROTOCOL_VERSION" if component == "spice" else "VNC_PROTOCOL_VERSION" if component == "vnc" else "PROTOCOL_VERSION"
     return int(re.search(rf"pub const {name}: u(?:16|32) = ([0-9]+);", path.read_text(encoding="utf-8"))[1])
@@ -197,7 +197,7 @@ def verify_binaries(directory: Path, target: str, runtime: str) -> None:
     for path in directory.rglob("*"):
         if not path.is_file(): continue
         data = path.read_bytes()
-        if path.name in ("nyaterm-android-helper", "nyaterm-android-helper.exe", package_entry("android", target)) and b"NYATERM_ANDROID_TEST_ENDPOINT" in data:
+        if path.name in ("zzclawterm-android-helper", "zzclawterm-android-helper.exe") and b"ZZCLAWTERM_ANDROID_TEST_ENDPOINT" in data:
             raise ValueError("test-support Android helper cannot be packaged")
         if data[:2] == b"MZ":
             # Official Windows platform-tools is x86 and runs under Windows emulation.
@@ -248,10 +248,9 @@ def verify_binaries(directory: Path, target: str, runtime: str) -> None:
 
 
 def stage(component: str, target: str, destination: Path) -> None:
-    suffix = ".exe" if "windows" in target else ""
     build = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) / target / "release"
     helper = destination / package_entry(component, target)
-    shutil.copy2(build / f"nyaterm-{component}-helper{suffix}", helper)
+    shutil.copy2(build / helper.name, helper)
     shutil.copy2(ROOT / "LICENSE", destination)
     if component == "mtp":
         import prepare_mtp
@@ -261,7 +260,7 @@ def stage(component: str, target: str, destination: Path) -> None:
         prepare_android.stage_runtime(prepare_android.STAGING / "adb" / target, prepare_android.STAGING / "ffmpeg" / target, destination)
         prepare_android.write_resource_manifest(destination, target)
         for name in ("NOTICE.md", "LICENSE.scrcpy"):
-            shutil.copy2(ROOT / "crates/nyaterm-android-helper/assets" / name, destination)
+            shutil.copy2(ROOT / "crates/zzclawterm-android-helper/assets" / name, destination)
     elif component == "x11":
         import prepare_x11
         runtime = prepare_x11.prepare(target)
@@ -309,7 +308,7 @@ def main() -> None:
             environment["FFMPEG_DIR"] = str(ffmpeg)
             environment["PATH"] = str(ffmpeg / "bin") + os.pathsep + environment.get("PATH", "")
             environment["LD_LIBRARY_PATH"] = str(ffmpeg / "lib") + os.pathsep + environment.get("LD_LIBRARY_PATH", "")
-        command = ["cargo", "test", "--locked", "--release", "--target", args.target, "-p", f"nyaterm-{args.component}-helper"]
+        command = ["cargo", "test", "--locked", "--release", "--target", args.target, "-p", f"zzclawterm-{args.component}-helper"]
         if args.component == "android":
             # Cargo also builds the executable for lifecycle tests. Its optional
             # synthetic endpoint must never overwrite the production package input.
@@ -330,7 +329,7 @@ def main() -> None:
             import prepare_android
             _, ffmpeg = prepare_android.prepare(args.target)
             env["FFMPEG_DIR"] = str(ffmpeg)
-        subprocess.run(["cargo", "build", "--locked", "--release", "--target", args.target, "-p", f"nyaterm-{args.component}-helper"], cwd=ROOT, env=env, check=True)
+        subprocess.run(["cargo", "build", "--locked", "--release", "--target", args.target, "-p", f"zzclawterm-{args.component}-helper"], cwd=ROOT, env=env, check=True)
         return
     if not args.runtime or not args.archive:
         parser.error("runtime and archive are required for packaging")

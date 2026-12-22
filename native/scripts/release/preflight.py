@@ -25,7 +25,7 @@ def check_version(component, store):
     for release in merge(index, [])["releases"]:
         if release["component"] == component and release["version"] == version:
             raise VersionConflict(
-                f"{component} {version} is already published. Bump native/crates/nyaterm-{component}-helper/Cargo.toml "
+                f"{component} {version} is already published. Bump native/crates/zzclawterm-{component}-helper/Cargo.toml "
                 "and update native/Cargo.lock before publishing."
             )
 
@@ -59,7 +59,7 @@ def tools():
 
 def signing():
     from components import sign_bytes, verify_signature
-    challenge = b"NyaTerm native component signing preflight v1\n"
+    challenge = b"ZzClawTerm native component signing preflight v1\n"
     verify_signature(challenge, sign_bytes(challenge))
 
 

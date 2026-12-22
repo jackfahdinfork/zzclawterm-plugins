@@ -20,7 +20,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[2]
 METADATA_PATH = Path(__file__).with_name("android-package.json")
 METADATA = json.loads(METADATA_PATH.read_text())
-STAGING = Path(os.environ.get("NYATERM_ANDROID_DEPS_DIR", ROOT / "target" / "android-deps")).resolve()
+STAGING = Path(os.environ.get("ZZCLAWTERM_ANDROID_DEPS_DIR", ROOT / "target" / "android-deps")).resolve()
 WINDOWS_FFMPEG_LIBRARIES = {"avcodec": 62, "avformat": 62, "avutil": 60, "swscale": 9}
 
 
@@ -226,7 +226,7 @@ def prepare_adb(target: str) -> Path:
 
 def prepare_scrcpy() -> Path:
     package = download(METADATA["scrcpy"], "scrcpy-server-v5.0.1")
-    output = ROOT / "crates" / "nyaterm-android-helper" / "assets"
+    output = ROOT / "crates" / "zzclawterm-android-helper" / "assets"
     output.mkdir(parents=True, exist_ok=True)
     shutil.copy2(package, output / "scrcpy-server-v5.0.1")
     return output

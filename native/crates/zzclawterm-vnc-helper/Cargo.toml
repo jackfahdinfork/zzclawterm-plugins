@@ -1,0 +1,22 @@
+[package]
+name = "zzclawterm-vnc-helper"
+version = "1.0.3"
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "zzclawterm-vnc-helper"
+path = "src/main.rs"
+
+[dependencies]
+zzclawterm-remote-desktop = { package = "zzclawterm-native-protocol", path = "../zzclawterm-native-protocol" }
+tokio.workspace = true
+vnc.workspace = true
+zeroize.workspace = true
+sha2.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

@@ -3228,16 +3228,16 @@ dependencies = [
 ]
 
 [[package]]
-name = "nyaterm-android-helper"
+name = "zzclawterm-android-helper"
 version = "1.0.1"
 dependencies = [
  "ffmpeg-next",
- "nyaterm-native-protocol",
+ "zzclawterm-native-protocol",
  "tempfile",
 ]
 
 [[package]]
-name = "nyaterm-browser-helper"
+name = "zzclawterm-browser-helper"
 version = "1.2.0"
 dependencies = [
  "async-channel",
@@ -3247,7 +3247,7 @@ dependencies = [
  "gio",
  "glib",
  "gtk",
- "nyaterm-native-protocol",
+ "zzclawterm-native-protocol",
  "rustls",
  "sha2 0.11.3",
  "url",
@@ -3259,18 +3259,18 @@ dependencies = [
 ]
 
 [[package]]
-name = "nyaterm-mtp-helper"
+name = "zzclawterm-mtp-helper"
 version = "1.0.0"
 dependencies = [
  "cc",
  "libc",
- "nyaterm-native-protocol",
+ "zzclawterm-native-protocol",
  "pkg-config",
  "windows",
 ]
 
 [[package]]
-name = "nyaterm-native-protocol"
+name = "zzclawterm-native-protocol"
 version = "1.0.0"
 dependencies = [
  "serde",
@@ -3281,7 +3281,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "nyaterm-rdp-helper"
+name = "zzclawterm-rdp-helper"
 version = "1.2.6"
 dependencies = [
  "anyhow",
@@ -3297,7 +3297,7 @@ dependencies = [
  "ironrdp-rdpdr-native",
  "ironrdp-svc",
  "ironrdp-tls",
- "nyaterm-native-protocol",
+ "zzclawterm-native-protocol",
  "rustls",
  "sha2 0.11.3",
  "smallvec",
@@ -3310,14 +3310,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "nyaterm-spice-helper"
+name = "zzclawterm-spice-helper"
 version = "1.0.2"
 dependencies = [
  "base64 0.22.1",
  "cpal 0.18.2",
  "libc",
  "libloading",
- "nyaterm-native-protocol",
+ "zzclawterm-native-protocol",
  "percent-encoding",
  "rcgen",
  "rustls",
@@ -3332,10 +3332,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "nyaterm-vnc-helper"
+name = "zzclawterm-vnc-helper"
 version = "1.0.3"
 dependencies = [
- "nyaterm-native-protocol",
+ "zzclawterm-native-protocol",
  "sha2 0.11.3",
  "tempfile",
  "tokio",
@@ -3345,11 +3345,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "nyaterm-x11-helper"
+name = "zzclawterm-x11-helper"
 version = "1.0.1"
 dependencies = [
  "getrandom 0.3.4",
- "nyaterm-native-protocol",
+ "zzclawterm-native-protocol",
  "tempfile",
  "windows-sys 0.61.2",
  "zeroize",

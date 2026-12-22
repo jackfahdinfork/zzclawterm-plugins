@@ -1,9 +1,9 @@
 # Official native components
 
 Independent Rust workspace for Android, USB MTP, Browser, X11, Builtin RDP, VNC and SPICE. Each helper has
-its own SemVer in Cargo.toml. nyaterm-native-protocol owns bounded wire contracts;
+its own SemVer in Cargo.toml. zzclawterm-native-protocol owns bounded wire contracts;
 the application pins it by exact Git revision. No crate depends on the app checkout.
-Windows Native RDP remains in NyaTerm.
+Windows Native RDP remains in ZzClawTerm.
 
 ## RDP presentation
 
@@ -25,7 +25,7 @@ The helper honors the saved GFX request at 32-bit color depth. Other color depth
 keep bitmap updates without rewriting the saved request. GFX codec selection and
 frame acknowledgments stay inside IronRDP; the decoder runs only in the helper.
 The legacy bitmap-codec list is independent of GFX negotiation. Setting
-`NYATERM_RDP_METRICS=1` adds numeric IPC write/flush and output-queue wait timings
+`ZZCLAWTERM_RDP_METRICS=1` adds numeric IPC write/flush and output-queue wait timings
 to stderr without logging hosts, accounts, clipboard data or framebuffer pixels.
 
 RDP 1.2.2 supports GNOME remote-login handover through FreeRDP's enhanced
@@ -43,7 +43,7 @@ helper continues authenticating with version 1. A timeout after activation
 reports that the first desktop frame is missing rather than reporting an
 unfinished security negotiation.
 
-For connection troubleshooting, set `NYATERM_RDP_PHASE_LOG` to a writable file
+For connection troubleshooting, set `ZZCLAWTERM_RDP_PHASE_LOG` to a writable file
 before launching the application. The helper appends only allowlisted phase
 names, its process ID and elapsed milliseconds; identities, credentials and
 protocol payloads are excluded. Logging stops when the file reaches 1 MiB;
@@ -72,9 +72,9 @@ and Builtin/Native recovery before publishing through the protected signing
 pipeline. Unit and lifecycle checks run with:
 
 ```sh
-cargo test --locked -p nyaterm-rdp-helper
-cargo check --locked -p nyaterm-rdp-helper
-cargo clippy --locked -p nyaterm-rdp-helper --all-targets
+cargo test --locked -p zzclawterm-rdp-helper
+cargo check --locked -p zzclawterm-rdp-helper
+cargo clippy --locked -p zzclawterm-rdp-helper --all-targets
 ```
 
 ## RDP clipboard ownership (1.2.3)
@@ -118,14 +118,14 @@ Run from this directory:
 ```sh
 python scripts/release/prepare_android.py --target x86_64-pc-windows-msvc
 # Export FFMPEG_DIR printed by preparation; add its bin directory to PATH on Windows.
-cargo test --workspace --all-targets --features nyaterm-android-helper/test-support
+cargo test --workspace --all-targets --features zzclawterm-android-helper/test-support
 cargo clippy --workspace --all-targets
 cargo fmt --all -- --check
 python -m unittest discover -s scripts/tests
 ```
 
 The Android native linking acceptance test requires prepared FFmpeg and MSVC.
-NYATERM_ANDROID_DEPS_DIR and NYATERM_SPICE_DEPS_DIR can point to external caches.
+ZZCLAWTERM_ANDROID_DEPS_DIR and ZZCLAWTERM_SPICE_DEPS_DIR can point to external caches.
 Never point a production helper at the synthetic test endpoint: that option exists
 only with the default-off test-support feature.
 
@@ -157,7 +157,7 @@ and public verification matrix must match the packages the workflow produces.
 
 Native components use the manual **Official native components** workflow. Merging
 main or creating a tag does not publish. The application discovers releases from
-`https://downloads.nyaterm.app/native/v1/index.json`, not GitHub Releases.
+`https://downloads.zzclawterm.app/native/v1/index.json`, not GitHub Releases.
 
 Configure the `native-signing` environment with owner review and a deployment
 branch policy restricted to `main`. The workflow uses these secret names:
@@ -167,7 +167,7 @@ branch policy restricted to `main`. The workflow uses these secret names:
   the application's existing release convention.
 - `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: password for that key.
 - `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`: credentials for
-  the existing `nyaterm` bucket served by `downloads.nyaterm.app`.
+  the configured `zzclawterm` bucket served by `downloads.zzclawterm.app`.
 
 Repository secrets may supply R2 configuration; keep signing secrets in the
 protected environment. Never paste secrets into issues, logs, or workflow inputs.
@@ -178,13 +178,13 @@ challenge before platform builds; it does not publish objects.
 ### Routine component update
 
 1. Change the affected helper and run its tests plus packaging tests.
-2. Increment only its `crates/nyaterm-<component>-helper/Cargo.toml` version and
+2. Increment only its `crates/zzclawterm-<component>-helper/Cargo.toml` version and
    update `Cargo.lock`. Merge the reviewed change into main.
 3. Dispatch **Official native components** with `publish=false`, the component
    and an explicit, tested ZzClawTerm SemVer range. All six
    normal targets and x64 glibc 2.31 must pass, plus x64 musl for RDP/VNC.
    Unsigned build artifacts cannot be
-   imported by production NyaTerm.
+   imported by production ZzClawTerm.
 4. Dispatch the same commit from main with `publish=true`. Approve protected
    environment jobs after reviewing the source and results. The workflow checks
    configuration, builds, signs and preserves the complete component matrix,
@@ -230,7 +230,7 @@ platform set. R2 publication is independent of application releases.
 
 ### Application installation and compatibility
 
-In NyaTerm's Plugins page, install a native component or import an official signed
+In ZzClawTerm's Plugins page, install a native component or import an official signed
 ZIP. First use of an unavailable Android/RDP/VNC/SPICE backend also offers download
 and installation. Check for updates from the component menu, then explicitly apply
 the available update; no background automatic replacement occurs. The menu also
@@ -243,22 +243,22 @@ SemVer bounds, target/runtime and the component's IPC version. Bump the affected
 IPC constant on incompatible wire changes, publish that protocol commit, then
 update the application's exact Git revision. Decoder fixes with unchanged contracts
 do not require an application release. The first rollout requires users to install
-a NyaTerm build containing the independent-component client.
+a ZzClawTerm build containing the independent-component client.
 
 Validate download/install/launch using an isolated application data directory.
 Exercise updates and rollback with controlled test versions, not fake production
 releases. Real Android and remote-server sessions and Linux/macOS runtime checks
 remain separate acceptance steps; record unavailable devices/platforms explicitly.
 
-Host acceptance commands (run in the NyaTerm repository):
+Host acceptance commands (run in the ZzClawTerm repository):
 
 ```powershell
-$env:NYATERM_TEST_NATIVE_COMPONENT = 'vnc' # repeat for rdp, spice, android
-cargo test -p nyaterm-plugin-host --test native_acceptance public_release_installs_and_reopens_in_isolated_registry -- --ignored
+$env:ZZCLAWTERM_TEST_NATIVE_COMPONENT = 'vnc' # repeat for rdp, spice, android
+cargo test -p zzclawterm-plugin-host --test native_acceptance public_release_installs_and_reopens_in_isolated_registry -- --ignored
 # Local signed test ZIPs only; these versions must never be published.
-$env:NYATERM_NATIVE_TEST_OLD = 'absolute/path/to/old.zip'
-$env:NYATERM_NATIVE_TEST_NEW = 'absolute/path/to/new.zip'
-cargo test -p nyaterm-plugin-host --test native_acceptance signed_import_update_rollback_and_failed_install_preserve_selection -- --ignored
+$env:ZZCLAWTERM_NATIVE_TEST_OLD = 'absolute/path/to/old.zip'
+$env:ZZCLAWTERM_NATIVE_TEST_NEW = 'absolute/path/to/new.zip'
+cargo test -p zzclawterm-plugin-host --test native_acceptance signed_import_update_rollback_and_failed_install_preserve_selection -- --ignored
 ```
 
 These tests create isolated registries and reject helper path overrides. They
@@ -290,6 +290,6 @@ forced helper death. Desktop rendering, clipboard opt-in, DPI and multi-monitor
 behavior also require an interactive Windows smoke test before release.
 
 X11 publication uses `native/v1/x11/index.json`. Never add an `x11` record to
-`native/v1/index.json`: old NyaTerm versions cannot deserialize that component.
+`native/v1/index.json`: old ZzClawTerm versions cannot deserialize that component.
 The existing protected manual publication workflow supports X11 after the
 Windows package checks pass. ARM64, macOS and Linux X11 packages are not published.

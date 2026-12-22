@@ -43,28 +43,28 @@ class ComponentsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             target = "x86_64-pc-windows-msvc"
-            production = root / target / "release/nyaterm-android-helper.exe"
+            production = root / target / "release/zzclawterm-android-helper.exe"
             production.parent.mkdir(parents=True)
             production.write_bytes(b"production")
             def cargo(command, **kwargs):
                 output = Path(command[command.index("--target-dir") + 1]) if "--target-dir" in command else root
-                helper = output / target / "release/nyaterm-android-helper.exe"
+                helper = output / target / "release/zzclawterm-android-helper.exe"
                 helper.parent.mkdir(parents=True, exist_ok=True)
-                helper.write_bytes(b"NYATERM_ANDROID_TEST_ENDPOINT")
+                helper.write_bytes(b"ZZCLAWTERM_ANDROID_TEST_ENDPOINT")
             with mock.patch.dict(components.os.environ, {"CARGO_TARGET_DIR": str(root)}), mock.patch.object(sys, "argv", ["components.py", "test", "--component", "android", "--target", target]), mock.patch.object(prepare_android, "prepare", return_value=(root, root)), mock.patch.object(components.subprocess, "run", side_effect=cargo):
                 components.main()
             self.assertEqual(production.read_bytes(), b"production")
             with self.assertRaisesRegex(ValueError, "test-support"):
                 verify_binaries(root / "android-tests", target, "windows-msvc")
 
-    def test_package_uses_host_entry_without_renaming_cargo_output(self):
+    def test_package_entry_matches_cargo_output(self):
         for target, runtime, suffix in [
             ("x86_64-pc-windows-msvc", "windows-msvc", ".exe"),
             ("x86_64-unknown-linux-gnu", "glibc-2.35", ""),
         ]:
             with self.subTest(target=target), tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary)
-                binary = root / target / "release" / ("nyaterm-vnc-helper" + suffix)
+                binary = root / target / "release" / ("zzclawterm-vnc-helper" + suffix)
                 binary.parent.mkdir(parents=True)
                 binary.write_bytes(b"fixture")
                 payload = root / "payload"
@@ -80,14 +80,14 @@ class ComponentsTests(unittest.TestCase):
                     components.validate_manifest(dict(manifest, host_version=" "))
                 self.assertEqual(manifest["entry"], entry)
                 self.assertEqual(files[entry], binary.read_bytes())
-                self.assertNotIn(binary.name, files)
+                self.assertEqual(binary.name, entry)
                 with self.assertRaisesRegex(ValueError, "entrypoint"):
-                    components.validate_manifest(dict(manifest, entry=binary.name))
+                    components.validate_manifest(dict(manifest, entry="other-vnc-helper" + suffix))
 
     def test_packaged_android_helper_cannot_include_test_endpoint(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            (root / "zzclawterm-android-helper.exe").write_bytes(b"NYATERM_ANDROID_TEST_ENDPOINT")
+            (root / "zzclawterm-android-helper.exe").write_bytes(b"ZZCLAWTERM_ANDROID_TEST_ENDPOINT")
             with self.assertRaisesRegex(ValueError, "test-support"):
                 verify_binaries(root, "x86_64-pc-windows-msvc", "windows-msvc")
 

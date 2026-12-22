@@ -127,11 +127,11 @@ jobs:
           python -m unittest discover -s scripts/tests
       - name: Test protocol on executable targets
         if: matrix.execute
-        run: cargo test --locked -p nyaterm-native-protocol --target "${{ matrix.target }}"
+        run: cargo test --locked -p zzclawterm-native-protocol --target "${{ matrix.target }}"
       - name: Build and check selected component
         run: |
           python scripts/release/components.py build --component "${{ inputs.component }}" --target "${{ matrix.target }}"
-          cargo clippy --locked --target "${{ matrix.target }}" -p "nyaterm-${{ inputs.component }}-helper" --all-targets
+          cargo clippy --locked --target "${{ matrix.target }}" -p "zzclawterm-${{ inputs.component }}-helper" --all-targets
       - name: Test selected component
         if: matrix.execute
         run: python scripts/release/components.py test --component "${{ inputs.component }}" --target "${{ matrix.target }}"
@@ -278,7 +278,7 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: auto
           R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
-          R2_BUCKET: nyaterm
+          R2_BUCKET: zzclawterm
           TAURI_SIGNING_PRIVATE_KEY_B64: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_B64 }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: python scripts/release/publish.py --directory dist --report publication.json
