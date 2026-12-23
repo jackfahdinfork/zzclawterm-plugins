@@ -13,7 +13,7 @@ fn incompatible_handshake_reports_failure_and_exits() {
         child.stdin.as_mut().unwrap(),
         &Control::Start {
             version: u32::MAX,
-            clipboard: false,
+            options: Default::default(),
         },
     )
     .unwrap();

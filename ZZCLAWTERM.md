@@ -21,7 +21,7 @@ NyaTerm v2.1.7 锁定 `5ee34927b306d0141d6ca91b5eb9f1bb67df86ab`。逐项核对�
 ## ZzClawTerm 宿主与组件
 
 - 协议包和七个助手统一使用 `zzclawterm-` 前缀，Cargo 输出与组件清单入口一致。Windows 追加 `.exe`。宿主使用 `ZZCLAWTERM_*_HELPER` 指定调试程序；Android 带测试端点的构建禁止打包。
-- 只改命名和构建、发布标识，保留各助手的 IPC 版本及原有能力协商。生产发布仍由受保护的 main 工作流执行，必须单独配置下载域名、存储桶和签名，再验证宿主验签与回滚。Windows X11 固定使用 nyakang/vcxsrv 的原始来源和许可说明。
+- 只改命名和构建、发布标识，保留各助手的 IPC 版本及原有能力协商。生产发布仍由受保护的 main 工作流执行，必须单独配置下载域名、存储桶和签名，再验证宿主验签与回滚。Windows X11 后续独立更新，见下文。
 - 本次在 Linux x86_64 上用 Rust 1.100.1 验证 8 个包的构建、Clippy 与完整测试。浏览器使用独立 D-Bus 会话、Xvfb 和 `GDK_BACKEND=x11 WEBKIT_DISABLE_DMABUF_RENDERER=1`。Python 打包测试通过，Windows 专用测试未运行。
 
 ## 首轮验证
@@ -43,3 +43,9 @@ python3 -m unittest discover -s scripts/tests
 ## 插件目录
 
 宿主和站点读取组织仓 main 的 `public/v2/plugins.json`，与受保护的签名工作流合并目标一致。开发分支仅提供固定版本的协议依赖。目录为空，未继承原仓的发布者认证；新发布者需单独审核。更新校验工具的仓库、标识和环境变量后，使用 `npm ci --ignore-scripts`、`npm test` 和 `npm run validate` 验证。
+
+## X11 组件 1.1.0
+
+IPC v2 通过固定字段传递托盘、剪贴板、PRIMARY、WGL、DPI 和本机选择的程序路径，
+保留私有认证文件、随机显示编号和进程树回收。主程序复用协议层的参数格式化。
+Linux 协议与生命周期测试 76 项通过；Windows 流程对默认和自定义路径分别启动实例。

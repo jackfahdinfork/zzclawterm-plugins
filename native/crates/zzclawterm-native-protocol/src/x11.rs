@@ -4,13 +4,75 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::io::{self, Read, Write};
 use zeroize::Zeroizing;
 
-pub const X11_PROTOCOL_VERSION: u32 = 1;
+pub const X11_PROTOCOL_VERSION: u32 = 2;
 pub const MAX_CONTROL_BYTES: usize = 4096;
+
+/// Only typed, allowlisted switches cross the pipe. Display and authority
+/// are private to the supervisor, never configurable command fragments.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LaunchOptions {
+    pub clipboard: bool,
+    pub primary: bool,
+    pub native_opengl: bool,
+    pub tray_icon: bool,
+    pub dpi: u16,
+    pub executable: Option<std::path::PathBuf>,
+}
+
+impl Default for LaunchOptions {
+    fn default() -> Self {
+        Self {
+            clipboard: false,
+            primary: true,
+            native_opengl: true,
+            tray_icon: true,
+            dpi: 0,
+            executable: None,
+        }
+    }
+}
+
+impl LaunchOptions {
+    pub fn arguments(&self) -> Vec<String> {
+        let mut args: Vec<String> = [
+            "-multiwindow",
+            "-noreset",
+            "-listen",
+            "tcp",
+            "-nolisten",
+            "inet6",
+            if self.clipboard {
+                "-clipboard"
+            } else {
+                "-noclipboard"
+            },
+        ]
+        .map(String::from)
+        .into();
+        if !self.primary || !self.clipboard {
+            args.push("-noprimary".into());
+        }
+        if !self.native_opengl {
+            args.push("-nowgl".into());
+        }
+        if !self.tray_icon {
+            args.push("-notrayicon".into());
+        }
+        if self.dpi != 0 {
+            args.extend(["-dpi".into(), self.dpi.to_string()]);
+        }
+        args
+    }
+}
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub enum Command {
-    Start { version: u32, clipboard: bool },
+    Start {
+        version: u32,
+        options: LaunchOptions,
+    },
     Stop,
 }
 
@@ -71,6 +133,29 @@ pub fn write<T: Serialize>(writer: &mut impl Write, value: &T) -> io::Result<()>
 mod tests {
     use crate::secret::SecretString;
     use crate::x11::{Command, Event, MAX_CONTROL_BYTES, X11_PROTOCOL_VERSION, read, write};
+    #[test]
+    fn disabled_clipboard_overrides_primary_and_preserves_launch_preferences() {
+        let mut options = crate::x11::LaunchOptions {
+            dpi: 144,
+            native_opengl: false,
+            tray_icon: false,
+            ..Default::default()
+        };
+        let args = options.arguments();
+        for flag in [
+            "-noclipboard",
+            "-noprimary",
+            "-nowgl",
+            "-notrayicon",
+            "-noreset",
+        ] {
+            assert!(args.iter().any(|a| a == flag));
+        }
+        assert!(args.windows(2).any(|w| w == ["-dpi", "144"]));
+        options.clipboard = true;
+        assert!(!options.arguments().iter().any(|a| a == "-noprimary"));
+    }
+
     #[test]
     fn control_roundtrip_and_secret_redaction() {
         let event = Event::Ready {

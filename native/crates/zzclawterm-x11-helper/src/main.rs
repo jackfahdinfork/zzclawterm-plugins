@@ -9,7 +9,7 @@ mod server;
 
 fn run() -> std::io::Result<()> {
     let command = x11::read::<Command>(&mut std::io::stdin().lock())?;
-    let Command::Start { version, clipboard } = command else {
+    let Command::Start { version, options } = command else {
         return Ok(());
     };
     if version != X11_PROTOCOL_VERSION {
@@ -22,11 +22,11 @@ fn run() -> std::io::Result<()> {
     }
     #[cfg(windows)]
     {
-        server::run(clipboard)
+        server::run(options)
     }
     #[cfg(not(windows))]
     {
-        let _ = clipboard;
+        let _ = options;
         x11::write(
             &mut std::io::stdout().lock(),
             &Event::Failed {

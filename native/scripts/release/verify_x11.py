@@ -50,11 +50,15 @@ def verify(root):
     processes = []
     try:
         ports, cookies = [], []
-        for _ in range(2):
+        for instance in range(2):
             process = subprocess.Popen([str(root / "zzclawterm-x11-helper.exe")], cwd=root,
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
             processes.append(process)
-            send(process, {"Start": {"version": 1, "clipboard": False}})
+            send(process, {"Start": {"version": 2, "options": {
+                "clipboard": bool(instance), "primary": False, "native_opengl": not instance,
+                "tray_icon": False, "dpi": 144 if instance else 0,
+                "executable": str(root / "vcxsrv/vcxsrv.exe") if instance else None,
+            }}})
             event = receive(process)
             if not event or "Ready" not in event: raise RuntimeError("X11 helper did not become ready")
             ready = event["Ready"]

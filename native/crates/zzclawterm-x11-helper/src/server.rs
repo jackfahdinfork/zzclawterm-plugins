@@ -42,7 +42,7 @@ fn accepts(display: u16, cookie: &[u8]) -> bool {
     stream.write_all(&packet).is_ok() && stream.read_exact(&mut header).is_ok() && header[0] == 1
 }
 
-pub(super) fn run(clipboard: bool) -> io::Result<()> {
+pub(super) fn run(options: x11::LaunchOptions) -> io::Result<()> {
     let stopped = Arc::new(AtomicBool::new(false));
     let signal = stopped.clone();
     // EOF also stops the server after a parent crash. The parent's Job Object
@@ -55,6 +55,22 @@ pub(super) fn run(clipboard: bool) -> io::Result<()> {
         .parent()
         .ok_or_else(|| io::Error::other("Missing component root"))?
         .join("vcxsrv");
+    let executable = options
+        .executable
+        .clone()
+        .unwrap_or_else(|| root.join("vcxsrv.exe"));
+    if !executable.is_absolute()
+        || !executable.is_file()
+        || !executable
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("exe"))
+        || (options.dpi != 0 && !(48..=768).contains(&options.dpi))
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Invalid X Server configuration",
+        ));
+    }
     let private = tempfile::Builder::new()
         .prefix("zzclawterm-x11-")
         .tempdir()?;
@@ -86,29 +102,14 @@ pub(super) fn run(clipboard: bool) -> io::Result<()> {
         let mut auth = crate::private_file::create_private_file(&auth_path)?;
         authority(&mut auth, display, cookie.as_ref())?;
         drop(auth);
-        let mut command = ProcessCommand::new(root.join("vcxsrv.exe"));
+        let mut command = ProcessCommand::new(&executable);
         command
-            .current_dir(&root)
+            .current_dir(executable.parent().expect("absolute executable path"))
             .arg(format!(":{display}"))
-            .args([
-                "-multiwindow",
-                "-noreset",
-                "-listen",
-                "tcp",
-                "-nolisten",
-                "inet6",
-                "-auth",
-            ])
+            .args(options.arguments())
+            .arg("-auth")
             .arg(auth_path)
-            .args([
-                if clipboard {
-                    "-clipboard"
-                } else {
-                    "-noclipboard"
-                },
-                "-logfile",
-                "NUL",
-            ])
+            .args(["-logfile", "NUL"])
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null());
