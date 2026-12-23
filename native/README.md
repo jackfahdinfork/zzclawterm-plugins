@@ -65,7 +65,7 @@ context. Confirmed transport failures still use the existing error-chain policy.
 Certificate validation, IPC 13 and stored formats are unchanged. Diagnostics
 retain only allowlisted numeric session options, never raw stderr or credentials.
 
-Ship with the application recovery changes in nyakang/nyaterm#1440. Users update
+Ship with a host that supports component recovery. Users update
 the RDP component manually in Plugins; updating the application alone does not
 replace an already installed compatible helper. Validate Windows authentication
 and Builtin/Native recovery before publishing through the protected signing
@@ -269,10 +269,9 @@ index cache propagation; its result is included in the publication summary.
 ## X11 component
 
 Windows x64 X11 packages contain `zzclawterm-x11-helper.exe` and a pinned VcXsrv
-runtime built by `scripts/release/prepare_x11.py`. Its source fork is
-`nyakang/vcxsrv`, branch `nyaterm`; `SOURCE.json` and `NYATERM.md` identify the
-exact source and loopback-listener patch. The component owns no framebuffer IPC.
-It starts one authenticated server per SSH session and defaults clipboard off.
+runtime built from `jackfahdin/ZzXsrv` master by the Windows workflow.
+`SOURCE.json` identifies the exact source and build instructions. The component owns no framebuffer IPC.
+It starts one shared authenticated server per application and defaults clipboard off.
 The package includes misc/scalable fonts; upstream's optional 75/100-DPI bitmap
 encoding collections are omitted to fit the existing 4096-file manifest limit.
 

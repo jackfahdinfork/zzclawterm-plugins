@@ -49,3 +49,7 @@ python3 -m unittest discover -s scripts/tests
 IPC v2 通过固定字段传递托盘、剪贴板、PRIMARY、WGL、DPI 和本机选择的程序路径，
 保留私有认证文件、随机显示编号和进程树回收。主程序复用协议层的参数格式化。
 Linux 协议与生命周期测试 76 项通过；Windows 流程对默认和自定义路径分别启动实例。
+
+使用 jackfahdin/ZzXsrv 主线 70aa34e6186398409148aa0929e286ac22c40a22，
+沿用 Windows 2022 构建脚本和许可证清单，去掉 X0.hosts、附带的客户端以及冗余点阵字体。
+验证：本地检查打包脚本和工具参数，Windows 实际产物运行验证由 x11-check 执行。
