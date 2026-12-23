@@ -288,7 +288,16 @@ loopback listeners, simultaneous independent instances, ordinary shutdown and
 forced helper death. Desktop rendering, clipboard opt-in, DPI and multi-monitor
 behavior also require an interactive Windows smoke test before release.
 
-X11 publication uses `native/v1/x11/index.json`. Never add an `x11` record to
-`native/v1/index.json`: old ZzClawTerm versions cannot deserialize that component.
-The existing protected manual publication workflow supports X11 after the
-Windows package checks pass. ARM64, macOS and Linux X11 packages are not published.
+Publish X11 separately in the `jackfahdinfork/zzclawterm-plugins` GitHub Release
+tagged `x11-ipc2`. Download the successful Windows validation artifact for the
+reviewed commit. On the signing machine, with minisign on PATH, run:
+
+```sh
+python scripts/release/sign_x11.py x11-component.zip --revision <verified-commit> --key <private-key-path> --output target/x11-release
+```
+
+Use an empty output directory. Keep the key outside the repository and CI.
+Upload the versioned ZIP before replacing `index.json`; never replace an
+existing versioned ZIP. Keep the host requirement compatible across the
+channel. A new control protocol needs a separate channel. Do not use the
+shared component publication workflow for X11.
