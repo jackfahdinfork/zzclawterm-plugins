@@ -11,6 +11,7 @@ on:
         default: false
       host_version:
         description: Tested ZzClawTerm SemVer requirement
+        default: ">=0.3.0, <0.4.0"
         required: true
 
 permissions:
@@ -24,37 +25,26 @@ defaults:
 
 jobs:
   preflight:
-    if: inputs.publish
+    if: inputs.publish && github.ref == 'refs/heads/zzclawterm'
     runs-on: ubuntu-24.04
     environment: native-signing
-    env:
-      TAURI_SIGNING_PRIVATE_KEY_B64: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_B64 }}
-      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: python scripts/release/preflight.py configuration
-      - uses: actions/setup-node@v4
-        with: { node-version: '22' }
       - run: sudo apt-get update && sudo apt-get install -y minisign
-      - run: python scripts/release/preflight.py signing
-      - name: Check native version against the signed index
+      - name: Check signing identity and existing version
         env:
           COMPONENT: ${{ inputs.component }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: auto
-          R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
-        run: python scripts/release/preflight.py version --component "$COMPONENT"
+          HOST_VERSION: ${{ inputs.host_version }}
+          GH_TOKEN: ${{ github.token }}
+          NATIVE_SIGNING_KEY_B64: ${{ secrets[inputs.component == 'x11' && 'X11_SIGNING_KEY_B64' || 'NATIVE_SIGNING_KEY_B64'] }}
+        run: python scripts/release/preflight.py --component "$COMPONENT"
 
   build:
     needs: preflight
-    if: ${{ !cancelled() && inputs.component != 'x11' && inputs.component != 'browser' && (needs.preflight.result == 'success' || needs.preflight.result == 'skipped') }}
+    if: ${{ !cancelled() && inputs.component != 'x11' && inputs.component != 'browser' && (needs.preflight.result == 'success' || !inputs.publish) }}
     strategy:
       fail-fast: false
       matrix:
@@ -146,7 +136,7 @@ jobs:
 
   focal:
     needs: preflight
-    if: ${{ !cancelled() && inputs.component != 'x11' && inputs.component != 'browser' && (needs.preflight.result == 'success' || needs.preflight.result == 'skipped') }}
+    if: ${{ !cancelled() && inputs.component != 'x11' && inputs.component != 'browser' && (needs.preflight.result == 'success' || !inputs.publish) }}
     runs-on: ubuntu-22.04
     timeout-minutes: 120
     env:
@@ -169,7 +159,7 @@ jobs:
     needs: preflight
     # vnc/rdp support a fully-static musl build; SPICE bundles dlopened glibc
     # libraries and android bundles a glibc adb, so neither is produced here.
-    if: ${{ !cancelled() && (inputs.component == 'vnc' || inputs.component == 'rdp') && (needs.preflight.result == 'success' || needs.preflight.result == 'skipped') }}
+    if: ${{ !cancelled() && (inputs.component == 'vnc' || inputs.component == 'rdp') && (needs.preflight.result == 'success' || !inputs.publish) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
@@ -190,20 +180,20 @@ jobs:
 
   x11:
     needs: preflight
-    if: ${{ !cancelled() && inputs.component == 'x11' && (needs.preflight.result == 'success' || needs.preflight.result == 'skipped') }}
+    if: ${{ !cancelled() && inputs.component == 'x11' && (needs.preflight.result == 'success' || !inputs.publish) }}
     uses: ./.github/workflows/x11-check.yml
     with:
       host_version: ${{ inputs.host_version }}
 
   browser:
     needs: preflight
-    if: ${{ !cancelled() && inputs.component == 'browser' && (needs.preflight.result == 'success' || needs.preflight.result == 'skipped') }}
+    if: ${{ !cancelled() && inputs.component == 'browser' && (needs.preflight.result == 'success' || !inputs.publish) }}
     uses: ./.github/workflows/browser-check.yml
     with:
       host_version: ${{ inputs.host_version }}
 
   sign:
-    if: ${{ !cancelled() && inputs.publish && github.ref == 'refs/heads/main' && ((inputs.component == 'browser' && needs.browser.result == 'success') || (inputs.component == 'x11' && needs.x11.result == 'success') || ((inputs.component == 'vnc' || inputs.component == 'rdp') && needs.build.result == 'success' && needs.focal.result == 'success' && needs.musl.result == 'success') || ((inputs.component == 'spice' || inputs.component == 'android' || inputs.component == 'mtp') && needs.build.result == 'success' && needs.focal.result == 'success')) }}
+    if: ${{ !cancelled() && inputs.publish && github.ref == 'refs/heads/zzclawterm' && ((inputs.component == 'browser' && needs.browser.result == 'success') || (inputs.component == 'x11' && needs.x11.result == 'success') || ((inputs.component == 'vnc' || inputs.component == 'rdp') && needs.build.result == 'success' && needs.focal.result == 'success' && needs.musl.result == 'success') || ((inputs.component == 'spice' || inputs.component == 'android' || inputs.component == 'mtp') && needs.build.result == 'success' && needs.focal.result == 'success')) }}
     needs: [build, focal, musl, x11, browser]
     runs-on: ubuntu-24.04
     environment: native-signing
@@ -212,76 +202,49 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - uses: actions/setup-node@v4
-        with: { node-version: '22' }
       - uses: actions/download-artifact@v4
         with:
           pattern: native-${{ inputs.component }}-*
           path: native/dist
           merge-multiple: true
       - run: sudo apt-get update && sudo apt-get install -y minisign
-      - name: Sign all reviewed platform packages
+      - name: Verify build matrix and sign archives and index
         env:
-          TAURI_SIGNING_PRIVATE_KEY_B64: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_B64 }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: |
-          python - <<'PY'
-          import sys
-          from pathlib import Path
-          sys.path.insert(0, 'scripts/release')
-          from components import sign_package, inspect, component_platforms
-          packages = sorted(Path('dist').glob('*.zip'))
-          manifests = [inspect(package)[0] for package in packages]
-          expected = component_platforms("${{ inputs.component }}")
-          if len(manifests) != len(expected) or {(m['target'], m['runtime']) for m in manifests} != expected:
-              raise SystemExit('incomplete component platform matrix')
-          if any(m['build_id'] != __import__('os').environ['GITHUB_SHA'] for m in manifests):
-              raise SystemExit('component source revision mismatch')
-          if len({(m['component'], m['component_version']) for m in manifests}) != 1:
-              raise SystemExit('inconsistent component identity')
-          for package in packages: sign_package(package)
-          PY
+          COMPONENT: ${{ inputs.component }}
+          HOST_VERSION: ${{ inputs.host_version }}
+          GH_TOKEN: ${{ github.token }}
+          NATIVE_SIGNING_KEY_B64: ${{ secrets[inputs.component == 'x11' && 'X11_SIGNING_KEY_B64' || 'NATIVE_SIGNING_KEY_B64'] }}
+        run: python scripts/release/publish.py prepare --component "$COMPONENT" --host-version "$HOST_VERSION" --revision "$GITHUB_SHA" --directory dist --output signed
       - uses: actions/upload-artifact@v4
         with:
           name: signed-native-${{ inputs.component }}
-          path: native/dist/*.zip
+          path: native/signed/
           if-no-files-found: error
           retention-days: 30
 
   publish:
-    if: ${{ !cancelled() && inputs.publish && github.ref == 'refs/heads/main' && needs.sign.result == 'success' }}
+    if: ${{ !cancelled() && inputs.publish && github.ref == 'refs/heads/zzclawterm' && needs.sign.result == 'success' }}
     needs: sign
+    permissions:
+      contents: write
     runs-on: ubuntu-24.04
     environment: native-signing
-    concurrency:
-      group: native-index-publication
-      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - uses: actions/setup-node@v4
-        with: { node-version: '22' }
       - uses: actions/download-artifact@v4
         with:
           name: signed-native-${{ inputs.component }}
           path: native/dist
-      - name: Prepare publishing tools
-        run: |
-          sudo apt-get update && sudo apt-get install -y minisign
-          python -m pip install 'awscli>=1.40,<2'
-          python scripts/release/preflight.py tools
-      - name: Publish immutable assets and signed index
+      - run: sudo apt-get update && sudo apt-get install -y minisign
+      - name: Upload versioned ZIPs and publish the reviewed GitHub Release index
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: auto
-          R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
-          R2_BUCKET: zzclawterm
-          TAURI_SIGNING_PRIVATE_KEY_B64: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_B64 }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: python scripts/release/publish.py --directory dist --report publication.json
+          GH_TOKEN: ${{ github.token }}
+          COMPONENT: ${{ inputs.component }}
+          HOST_VERSION: ${{ inputs.host_version }}
+        run: python scripts/release/publish.py publish --component "$COMPONENT" --host-version "$HOST_VERSION" --revision "$GITHUB_SHA" --directory dist --output publication.json
       - name: Verify published downloads
         run: |
           python - <<'PY'

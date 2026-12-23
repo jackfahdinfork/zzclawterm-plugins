@@ -21,7 +21,7 @@ NyaTerm v2.1.7 锁定 `5ee34927b306d0141d6ca91b5eb9f1bb67df86ab`。逐项核对�
 ## ZzClawTerm 宿主与组件
 
 - 协议包和七个助手统一使用 `zzclawterm-` 前缀，Cargo 输出与组件清单入口一致。Windows 追加 `.exe`。宿主使用 `ZZCLAWTERM_*_HELPER` 指定调试程序；Android 带测试端点的构建禁止打包。
-- 只改命名和构建、发布标识，保留各助手的 IPC 版本及原有能力协商。生产发布仍由受保护的 main 工作流执行，必须单独配置下载域名、存储桶和签名，再验证宿主验签与回滚。Windows X11 后续独立更新，见下文。
+- 只改命名和构建、发布标识，保留各助手的 IPC 版本及原有能力协商。原生组件发布已迁至下述 GitHub Releases 工作流。
 - 本次在 Linux x86_64 上用 Rust 1.100.1 验证 8 个包的构建、Clippy 与完整测试。浏览器使用独立 D-Bus 会话、Xvfb 和 `GDK_BACKEND=x11 WEBKIT_DISABLE_DMABUF_RENDERER=1`。Python 打包测试通过，Windows 专用测试未运行。
 
 ## 首轮验证
@@ -56,4 +56,10 @@ Linux 协议与生命周期测试 76 项通过；Windows 流程对默认和自�
 
 ### X11 独立签名发布
 
-Windows CI 只生成经过验证的未签名包。在签名机用 `native/scripts/release/sign_x11.py` 核对组件身份、协议、源码版本和清单，再分别签署清单与索引。只提交公钥，主程序按组件选择验证密钥。发布使用独立的 `x11-ipc2` 标签，更新时先上传版本化 ZIP，再替换索引。验证包括本地签名回读和拒绝不匹配的构建编号。
+Windows 验证任务生成未签名包，本地可用 `native/scripts/release/sign_x11.py` 验证单版本签名。正式发布沿用独立的 `x11-ipc2` 标签与专用公钥。
+
+## 官方原生组件 GitHub Releases
+
+- 七个 Helper 各自发布签名索引，X11 沿用其独立标签，其余使用 `native-<组件>`。客户端只需要 GitHub Releases。保留历史版本并按运行库区分 ZIP，避免 Linux 同架构包互相覆盖。
+- `zzclawterm` 分支的受保护环境验证宿主范围、完整平台矩阵及构建号，再用项目自己的 Minisign 密钥签名。上传任务不接收私钥，回读版本包后才切换索引。操作和恢复见 [发布说明](native/README.md)。
+- 验证：Linux x64 实际构建、打包、签名 VNC 1.0.3，通过宿主验签、解压和清单检查。Python 发布测试 74 项通过、1 项 Windows 测试跳过，覆盖签名、版本冲突、上传重试、索引恢复及重定向；actionlint 检查通过。未发布线上版本。

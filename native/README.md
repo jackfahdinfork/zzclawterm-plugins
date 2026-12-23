@@ -153,82 +153,39 @@ ARM musl is not currently built by the release workflow. Android and SPICE retai
 their glibc packages because their bundled resources require glibc. The signing
 and public verification matrix must match the packages the workflow produces.
 
-## Release and first deployment
+## 发布到 GitHub Releases
 
-Native components use the manual **Official native components** workflow. Merging
-main or creating a tag does not publish. The application discovers releases from
-`https://downloads.zzclawterm.app/native/v1/index.json`, not GitHub Releases.
+在 `jackfahdinfork/zzclawterm-plugins` 的 **Official native components** 工作流中选择
+`zzclawterm` 分支、组件和宿主范围 `>=0.3.0, <0.4.0`。先用 `publish=false` 验证。
+确认同一提交的各平台构建通过后才使用 `publish=true`。每次只发布一个组件，
+版本取自对应 Helper 的 Cargo.toml，更新时同步 Cargo.lock。
 
-Configure the `native-signing` environment with owner review and a deployment
-branch policy restricted to `main`. The workflow uses these secret names:
+- 为 `native-signing` 环境配置审批，限制为 `zzclawterm` 分支。
+  `NATIVE_SIGNING_KEY_B64` 和 `X11_SIGNING_KEY_B64` 分别保存原生组件与 X11 的
+  Minisign 私钥文件的 Base64 内容（无人值守签名）。公钥分别对应
+  `scripts/release/native-public-key.txt`、`x11-public-key.txt`，须与主程序固定值一致。
+  上传任务只使用自带的 GitHub 令牌和 `contents: write`，不接收私钥。
+- 也可在签名机使用已登录的 GitHub CLI 和 Minisign，将 `NATIVE_SIGNING_KEY_FILE`
+  指向本机私钥。将同一提交的该组件全部未签名 ZIP 放在 dist，以下命令在 native 目录运行：
 
-- `TAURI_SIGNING_PRIVATE_KEY_B64`: an outer base64 encoding of the signing key
-  accepted by Tauri's `TAURI_SIGNING_PRIVATE_KEY` environment variable, matching
-  the application's existing release convention.
-- `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: password for that key.
-- `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`: credentials for
-  the configured `zzclawterm` bucket served by `downloads.zzclawterm.app`.
+```sh
+python3 scripts/release/publish.py prepare --component vnc --revision "$REVISION" --host-version '>=0.3.0, <0.4.0' --directory dist --output signed
+python3 scripts/release/publish.py publish --component vnc --revision "$REVISION" --host-version '>=0.3.0, <0.4.0' --directory signed --output publication.json
+python3 scripts/release/verify_public.py --component vnc --version 1.0.3
+```
 
-Repository secrets may supply R2 configuration; keep signing secrets in the
-protected environment. Never paste secrets into issues, logs, or workflow inputs.
-The signing key must match `scripts/release/updater-public-key.txt` and the
-application's native component public key. Preflight signs and verifies a local
-challenge before platform builds; it does not publish objects.
+`REVISION` 是已验证构建的完整提交号。RDP/VNC 每版 8 个包，Android/SPICE/MTP 各 7 个，
+Browser 4 个，X11 1 个。脚本检查平台、版本、IPC 和构建号，签署文件清单和索引。
+每个组件的 Release 标签是 `native-<组件名>`，X11 使用 `x11-ipc2`。
+安装程序从标签下的 `index.json` 选择最高兼容稳定版本。文档站通过索引附件标签
+`版本 | 宿主范围` 展示已发布版本，实际安装仍由主程序验签。
 
-### Routine component update
+更新前会验证原索引，保留历史版本。先上传并回读带版本、目标和运行库的 ZIP，
+再将原索引改名备份并切换新索引。若上传中断，复用原签名产物重试发布步骤；
+已有的同名 ZIP 必须逐字节一致。若切换时进程被强制终止，先检查 Release，
+必要时把对应的 `previous-<附件编号>.json` 恢复为 `index.json`。不要删除历史 ZIP。
 
-1. Change the affected helper and run its tests plus packaging tests.
-2. Increment only its `crates/zzclawterm-<component>-helper/Cargo.toml` version and
-   update `Cargo.lock`. Merge the reviewed change into main.
-3. Dispatch **Official native components** with `publish=false`, the component
-   and an explicit, tested ZzClawTerm SemVer range. All six
-   normal targets and x64 glibc 2.31 must pass, plus x64 musl for RDP/VNC.
-   Unsigned build artifacts cannot be
-   imported by production ZzClawTerm.
-4. Dispatch the same commit from main with `publish=true`. Approve protected
-   environment jobs after reviewing the source and results. The workflow checks
-   configuration, builds, signs and preserves the complete component matrix,
-   then publishes (eight packages for RDP/VNC, seven for Android/SPICE/MTP, two for
-   Browser and one for X11).
-5. Download the publication summary artifact and run:
-
-   ```sh
-   python scripts/release/verify_public.py --component vnc --version 1.0.0
-   ```
-
-For first deployment publish VNC, RDP, SPICE, then Android at `1.0.0`, provided
-those identities have never been published. Run the verifier without `--component`
-to check all 28 archives. The verifier requires minisign. Allow the index's
-60-second CDN cache to expire before checking a just-published release.
-
-### Failures and recovery
-
-The build, signing and publishing jobs are separate. Signed packages are retained
-as `signed-native-<component>` artifacts for 30 days. The publishing job records
-source commits, compatibility, archive hashes, verified object keys and index
-status in `publication-<component>-<attempt>` even when uploading fails.
-
-If only publication fails, **re-run failed jobs**, preserving the signed artifact
-from the successful signing job. Identical previously uploaded bytes are accepted;
-different content at the same version is rejected. Do not rebuild/re-sign that
-version or re-run all jobs after any asset has been uploaded. If the original
-signed artifact is unavailable, increment the helper version. Index conflicts
-require a fresh publication attempt, which reads and verifies the current index.
-Publish components sequentially; the shared index job is serialized.
-
-If upload and index publication succeeded but public verification failed, the
-read-only **Verify published native components** workflow can recheck the existing
-release after fixing CDN/client issues. Select the component (or `all`) and version;
-it verifies signatures and every platform archive and preserves a verification
-report without credentials, rebuilding, signing, or writing to R2.
-
-Assets live at `native/v1/<component>/<version>/<target>/<runtime>/component.zip`.
-They are immutable. The signed index is replaced with an ETag condition only after
-all asset writes/readbacks succeed; previous releases remain in the index. Failed
-publication may leave unreferenced immutable assets but cannot advertise a partial
-platform set. R2 publication is independent of application releases.
-
-### Application installation and compatibility
+## Application installation and compatibility
 
 In ZzClawTerm's Plugins page, install a native component or import an official signed
 ZIP. First use of an unavailable Android/RDP/VNC/SPICE backend also offers download
@@ -288,16 +245,5 @@ loopback listeners, simultaneous independent instances, ordinary shutdown and
 forced helper death. Desktop rendering, clipboard opt-in, DPI and multi-monitor
 behavior also require an interactive Windows smoke test before release.
 
-Publish X11 separately in the `jackfahdinfork/zzclawterm-plugins` GitHub Release
-tagged `x11-ipc2`. Download the successful Windows validation artifact for the
-reviewed commit. On the signing machine, with minisign on PATH, run:
-
-```sh
-python scripts/release/sign_x11.py x11-component.zip --revision <verified-commit> --key <private-key-path> --output target/x11-release
-```
-
-Use an empty output directory. Keep the key outside the repository and CI.
-Upload the versioned ZIP before replacing `index.json`; never replace an
-existing versioned ZIP. Keep the host requirement compatible across the
-channel. A new control protocol needs a separate channel. Do not use the
-shared component publication workflow for X11.
+X11 使用上述统一发布流程和单独的签名密钥。旧版 `sign_x11.py` 仅用于离线验证单份构建，
+其单版本索引不能覆盖线上历史版本。新控制协议需要新标签。

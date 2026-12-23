@@ -40,7 +40,7 @@ be unlocked and in USB File transfer mode. Devices without a serial number on
 libmtp are omitted rather than persisting unstable USB bus addresses.
 
 Publication uses the protected native component workflow and the separate
-`native/v1/mtp/index.json`; legacy component catalogs remain unchanged.
+`native-mtp/index.json`; legacy component catalogs remain unchanged.
 Unit/lifecycle tests do not require a phone. Real USB-device acceptance remains
 required on Windows, macOS and Linux before release, including unplug/replug,
 locked phones, multiple volumes, large files and competing file-manager access.

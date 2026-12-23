@@ -2,7 +2,7 @@
 
 This independently installed component hosts WebView2 on Windows and WebKitGTK on Linux X11 in a child process.
 The application uses `zzclawterm-native-protocol::browser` IPC version 2. Windows x64
-and ARM64, plus Linux GNU x86_64/ARM64 (`glibc-2.35`) packages use the separate signed `native/v1/browser/index.json` catalog;
+and ARM64, plus Linux GNU x86_64/ARM64 (`glibc-2.35`) packages use the separate signed `native-browser/index.json` catalog;
 the legacy component catalog must never contain a Browser entry.
 
 Saved HTTP Basic/Digest credentials are bound to the initial normalized origin,

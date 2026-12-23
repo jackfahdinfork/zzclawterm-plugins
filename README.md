@@ -35,4 +35,4 @@ See CONTRIBUTING.md for records and SECURITY.md for trust and revocation boundar
 
 ## Official native components
 
-The independent Rust workspace in [native/](native/README.md) owns Android, RDP, VNC and SPICE helpers, their shared IPC contract and native release tooling. Its signed R2 index is separate from the Wasm extension catalog.
+The independent Rust workspace in [native/](native/README.md) owns Android, RDP, VNC, SPICE, Browser, MTP and X11 helpers, their shared IPC contract and native release tooling. Its signed GitHub Releases indexes are separate from the Wasm extension catalog.
