@@ -63,3 +63,4 @@ Windows 验证任务生成未签名包，本地可用 `native/scripts/release/si
 - 七个 Helper 各自发布签名索引，X11 沿用其独立标签，其余使用 `native-<组件>`。客户端只需要 GitHub Releases。保留历史版本并按运行库区分 ZIP，避免 Linux 同架构包互相覆盖。
 - `zzclawterm` 分支的受保护环境验证宿主范围、完整平台矩阵及构建号，再用项目自己的 Minisign 密钥签名。上传任务不接收私钥，回读版本包后才切换索引。操作和恢复见 [发布说明](native/README.md)。
 - 验证：Linux x64 实际构建、打包、签名 VNC 1.0.3，通过宿主验签、解压和清单检查。Python 发布测试 74 项通过、1 项 Windows 测试跳过，覆盖签名、版本冲突、上传重试、索引恢复及重定向；actionlint 检查通过。未发布线上版本。
+- Ubuntu 22.04 的系统源缺少 Minisign。原生组件检查、签名和公开回验共用主仓同版本的 Minisign 0.12 安装脚本，校验 SHA-256 后仅放入任务临时目录。Linux 实测下载、校验和签名测试通过，三个工作流通过 actionlint。

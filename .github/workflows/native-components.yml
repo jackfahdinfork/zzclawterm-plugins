@@ -33,7 +33,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: sudo apt-get update && sudo apt-get install -y minisign
+      - run: bash scripts/ci/install-minisign.sh
       - name: Check signing identity and existing version
         env:
           COMPONENT: ${{ inputs.component }}
@@ -207,7 +207,7 @@ jobs:
           pattern: native-${{ inputs.component }}-*
           path: native/dist
           merge-multiple: true
-      - run: sudo apt-get update && sudo apt-get install -y minisign
+      - run: bash scripts/ci/install-minisign.sh
       - name: Verify build matrix and sign archives and index
         env:
           COMPONENT: ${{ inputs.component }}
@@ -238,7 +238,7 @@ jobs:
         with:
           name: signed-native-${{ inputs.component }}
           path: native/dist
-      - run: sudo apt-get update && sudo apt-get install -y minisign
+      - run: bash scripts/ci/install-minisign.sh
       - name: Upload versioned ZIPs and publish the reviewed GitHub Release index
         env:
           GH_TOKEN: ${{ github.token }}
