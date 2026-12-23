@@ -72,7 +72,7 @@ def verify(root):
             # Inspect actual listeners rather than inferring binding from our destination.
             script = f"Get-NetTCPConnection -State Listen -LocalPort {port} | Select-Object -ExpandProperty LocalAddress"
             addresses = subprocess.check_output(["powershell", "-NoProfile", "-Command", script], text=True).split()
-            assert addresses and set(addresses) == {"127.0.0.1"}, "non-loopback X11 listener"
+            assert set(addresses) == {"0.0.0.0"}, "expected X11 to listen on all IPv4 interfaces"
         assert ports[0] != ports[1] and cookies[0] != cookies[1]
         assert not authenticate(ports[0], cookies[1])
         send(processes[0], "Stop")

@@ -5,7 +5,7 @@ import shutil
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
-REVISION = "8ae16fb3d4d4d4cfd0f3741c8813e8089c6042c4"
+REVISION = "8e6ba761846bc9ed866faf0f1c1dfd1942ed0b13"
 REPOSITORY = "https://github.com/jackfahdin/ZzXsrv"
 TARGET = "x86_64-pc-windows-msvc"
 

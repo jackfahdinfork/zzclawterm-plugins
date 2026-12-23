@@ -226,7 +226,7 @@ index cache propagation; its result is included in the publication summary.
 ## X11 component
 
 Windows x64 X11 packages contain `zzclawterm-x11-helper.exe` and a pinned VcXsrv
-runtime built from `jackfahdin/ZzXsrv` master by the Windows workflow.
+runtime built from `jackfahdin/ZzXsrv` v21.1.16.2 by the Windows workflow.
 `SOURCE.json` identifies the exact source and build instructions. The component owns no framebuffer IPC.
 It starts one shared authenticated server per application and defaults clipboard off.
 The package includes misc/scalable fonts; upstream's optional 75/100-DPI bitmap
@@ -241,7 +241,7 @@ python scripts/release/verify_x11.py target/x11-smoke
 ```
 
 The X11 validation workflow builds on Windows and verifies authentication,
-loopback listeners, simultaneous independent instances, ordinary shutdown and
+the IPv4 wildcard listener, simultaneous independent instances, ordinary shutdown and
 forced helper death. Desktop rendering, clipboard opt-in, DPI and multi-monitor
 behavior also require an interactive Windows smoke test before release.
 
