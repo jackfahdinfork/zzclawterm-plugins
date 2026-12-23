@@ -9,8 +9,9 @@ import zipfile
 
 REPOSITORY = "https://github.com/jackfahdin/ZzXsrv"
 VERSION = "21.1.16.2"
-REVISION = "8e6ba761846bc9ed866faf0f1c1dfd1942ed0b13"
-SHA256 = "09480df235d5b2aa729e91e1cd3f2642a36df61dce9ccc94888b4b121c603e8e"
+# The Slim assets were rebuilt from this commit without moving the original tag.
+REVISION = "fb640c4807a7c534fb513f5a911158b886b4086f"
+SHA256 = "d77f5f0f96bcdc00d30716a0dbe501d7179738a87728a6efab72dc987aedebfe"
 STEM = f"zzxsrv-{VERSION}-x64-slim-portable"
 URL = f"{REPOSITORY}/releases/download/v{VERSION}/{STEM}.zip"
 TARGET = "x86_64-pc-windows-msvc"

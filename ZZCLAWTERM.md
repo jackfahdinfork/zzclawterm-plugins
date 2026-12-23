@@ -61,7 +61,9 @@ Windows 产物由 x11-check 核对 0.0.0.0 监听和认证。
 Slim 接入验证：Linux 上用 v21.1.16.2 完整版重新打出的 Slim ZIP 和已有的 Windows
 Helper 离线试包，1,349 个运行库文件逐项一致，PE 架构、组件清单及发布来源检查通过。
 Python 测试 79 项通过、1 项平台专用测试跳过；两个工作流通过 actionlint。
-同一版本重新构建的 ZIP 摘要可能变化，推送插件前须以实际发布的 ZIP 核对锁定值。
+正式使用的 Slim ZIP 来自 [ZzXsrv 构建 51300303039](https://github.com/jackfahdin/ZzXsrv/actions/runs/51300303039)
+（提交 `fb640c4807a7c534fb513f5a911158b886b4086f`），原标签未移动。
+从 GitHub Releases 重新下载后已验证 SHA-256 和 1,349 个运行库文件的解包及来源。
 
 ### X11 独立签名发布
 
