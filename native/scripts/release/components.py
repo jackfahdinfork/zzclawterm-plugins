@@ -32,7 +32,8 @@ PLATFORMS = {
 }
 MAX_ARCHIVE = 256 * 1024 * 1024
 MAX_PAYLOAD = 1024 * 1024 * 1024
-PUBLIC_KEY = Path(__file__).with_name("updater-public-key.txt")
+PUBLIC_KEY = Path(__file__).with_name("native-public-key.txt")
+X11_PUBLIC_KEY = Path(__file__).with_name("x11-public-key.txt")
 VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?")
 
 
@@ -150,44 +151,50 @@ def inspect(path: Path) -> tuple[dict, dict[str, bytes]]:
     return manifest, files
 
 
-def sign_bytes(raw: bytes) -> str:
-    env = os.environ.copy()
-    if encoded := env.pop("TAURI_SIGNING_PRIVATE_KEY_B64", None):
-        try:
-            env["TAURI_SIGNING_PRIVATE_KEY"] = base64.b64decode(encoded, validate=True).decode()
-        except (ValueError, UnicodeError):
-            raise ValueError("Invalid signing key encoding") from None
+def sign_bytes(raw: bytes, component: str) -> str:
+    # Local signing uses an existing file; CI supplies only the selected component key.
     with tempfile.TemporaryDirectory(prefix="native-sign-") as temporary:
         path = Path(temporary) / "payload"
         path.write_bytes(raw)
-        if not env.get("TAURI_SIGNING_PRIVATE_KEY_PASSWORD"):
-            raise ValueError("Signing password is required")
-        result = subprocess.run([shutil.which("npx") or "npx", "--yes", "@tauri-apps/cli@2.10.0", "signer", "sign",
-                                 str(path)], capture_output=True, env=env)
-        if result.returncode:
-            raise RuntimeError("Native signing failed; signer diagnostics withheld")
-        return base64.b64decode(path.with_suffix(".sig").read_bytes().strip(), validate=True).decode()
+        if key_file := os.environ.get("NATIVE_SIGNING_KEY_FILE"):
+            key = Path(key_file)
+        else:
+            key = path.with_name("signing.key")
+            encoded = os.environ.get("NATIVE_SIGNING_KEY_B64", "")
+            if not encoded:
+                raise ValueError("Missing native signing key")
+            try:
+                key.write_bytes(base64.b64decode(encoded, validate=True))
+            except ValueError:
+                raise ValueError("Invalid signing key encoding") from None
+            key.chmod(0o600)
+        subprocess.run(["minisign", "-S", "-s", str(key), "-m", str(path)], check=True,
+                       stdin=subprocess.DEVNULL, capture_output=True,
+                       env={k: v for k, v in os.environ.items() if k not in {"NATIVE_SIGNING_KEY_B64", "GH_TOKEN"}})
+        signature = path.with_suffix(".minisig").read_text(encoding="utf-8")
+        verify_signature(raw, signature, component)
+        return signature
 
 
-def verify_signature(raw: bytes, signature: str) -> None:
+def verify_signature(raw: bytes, signature: str, component: str) -> None:
     with tempfile.TemporaryDirectory(prefix="native-verify-") as temporary:
         root = Path(temporary)
         (root / "payload").write_bytes(raw)
         (root / "signature").write_text(signature, encoding="utf-8")
-        subprocess.run(["minisign", "-Vm", str(root / "payload"), "-p", str(PUBLIC_KEY), "-x", str(root / "signature")], check=True, capture_output=True)
+        subprocess.run(["minisign", "-Vm", str(root / "payload"), "-H", "-p", str(X11_PUBLIC_KEY if component == "x11" else PUBLIC_KEY), "-x", str(root / "signature")], check=True, capture_output=True)
 
 
 def sign_package(path: Path) -> dict:
     manifest, files = inspect(path)
     if "component.minisig" not in files:
-        files["component.minisig"] = sign_bytes(files["component.json"]).encode()
+        files["component.minisig"] = sign_bytes(files["component.json"], manifest["component"]).encode()
         with tempfile.TemporaryDirectory(prefix="native-archive-") as temporary:
             signed = Path(temporary) / "signed.zip"
             with zipfile.ZipFile(signed, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
                 for name, data in sorted(files.items()):
                     archive.writestr(name, data)
             shutil.copyfile(signed, path)
-    verify_signature(files["component.json"], files["component.minisig"].decode())
+    verify_signature(files["component.json"], files["component.minisig"].decode(), manifest["component"])
     return manifest
 
 

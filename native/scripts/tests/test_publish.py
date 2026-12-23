@@ -1,192 +1,125 @@
+import base64
 import json
+import os
 from pathlib import Path
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "release"))
+import components
+import github_release as github
 import publish
 
 
-class Store:
-    def __init__(self, *, old=None, fail_asset=False, conflict=False):
-        self.old = old
-        self.fail_asset = fail_asset
-        self.conflict = conflict
-        self.writes = []
-
-    def fetch(self, key, path):
-        if self.old is None: return None
-        path.write_text(json.dumps(self.old), encoding="utf-8")
-        return '"previous-etag"'
-
-    def put(self, key, path, **options):
-        self.writes.append((key, options))
-        if key != publish.INDEX_KEY and self.fail_asset:
-            raise RuntimeError("asset failed")
-        if key == publish.INDEX_KEY and self.conflict:
-            raise RuntimeError("index conflict")
-
-
 class PublicationTests(unittest.TestCase):
-    def exercise(self, store):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            (root / "component.zip").write_bytes(b"fixture")
-            record = dict(component="vnc", version="1.0.0", target="x86_64-pc-windows-msvc", runtime="windows-msvc", sha256="a" * 64)
-            with mock.patch.object(publish, "release_record", return_value=("native/v1/vnc/component.zip", record)), mock.patch.object(publish, "sign_bytes", return_value="signature"), mock.patch.object(publish, "verify_signature"):
-                publish.publish(root, store)
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.release = github.Release("vnc")
+        self.index = self.root / "index.json"
+        self.index.write_bytes(b"signed index")
+        self.package = self.root / "test.zip"
+        self.package.write_bytes(b"signed zip")
 
-    def test_x11_publication_leaves_legacy_index_untouched(self):
-        objects = {}
-        class MemoryStore:
-            def fetch(self, key, path):
-                if key not in objects: return None
-                path.write_bytes(objects[key])
-                return '"old"'
-            def put(self, key, path, **options):
-                objects[key] = path.read_bytes()
-        old = b'legacy signed envelope'
-        objects[publish.INDEX_KEY] = old
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            (root / "x11.zip").write_bytes(b"fixture")
-            record = dict(component="x11", version="1.0.0", target="x86_64-pc-windows-msvc", runtime="windows-msvc")
-            with mock.patch.object(publish, "release_record", return_value=("native/v1/x11/component.zip", record)), mock.patch.object(publish, "sign_bytes", return_value="signature"):
-                publish.publish(root, MemoryStore())
-        self.assertEqual(objects[publish.INDEX_KEY], old)
-        envelope = json.loads(objects["native/v1/x11/index.json"])
-        self.assertEqual(json.loads(envelope["index"])["releases"], [record])
+    def update(self):
+        self.release.publish([self.package], self.index, 1, "a"*40, "1.0.0 | >=0.3.0")
 
-    def test_browser_publication_leaves_legacy_index_untouched(self):
-        objects = {}
-        class MemoryStore:
-            def fetch(self, key, path):
-                if key not in objects: return None
-                path.write_bytes(objects[key])
-                return '"old"'
-            def put(self, key, path, **options):
-                objects[key] = path.read_bytes()
-        old = b'legacy signed envelope'
-        objects[publish.INDEX_KEY] = old
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            (root / "browser.zip").write_bytes(b"fixture")
-            record = dict(component="browser", version="1.0.0", target="x86_64-pc-windows-msvc", runtime="windows-msvc")
-            with mock.patch.object(publish, "release_record", return_value=("native/v1/browser/component.zip", record)), mock.patch.object(publish, "sign_bytes", return_value="signature"):
-                publish.publish(root, MemoryStore())
-        self.assertEqual(objects[publish.INDEX_KEY], old)
-        envelope = json.loads(objects["native/v1/browser/index.json"])
-        self.assertEqual(json.loads(envelope["index"])["releases"], [record])
+    def test_each_component_has_a_unique_channel_and_each_runtime_a_unique_asset(self):
+        urls = set()
+        self.assertEqual(len({github.index_url(c) for c in components.IDS}), 7)
+        for c in components.IDS:
+            for t, r in components.component_platforms(c):
+                url = github.archive_url(c, "1.2.3", t, r)
+                self.assertNotIn(url, urls)
+                urls.add(url)
+                self.assertEqual(url.rsplit("/", 1)[0], github.index_url(c).rsplit("/", 1)[0])
+        self.assertIn(github.BASE + "/x11-ipc2/x11-1.2.3-x86_64-pc-windows-msvc.zip", urls)
 
-    def test_mtp_publication_leaves_legacy_index_untouched(self):
-        objects = {}
-        class MemoryStore:
-            def fetch(self, key, path):
-                if key not in objects: return None
-                path.write_bytes(objects[key])
-                return '"old"'
-            def put(self, key, path, **options):
-                objects[key] = path.read_bytes()
-        old = b'legacy signed envelope'
-        objects[publish.INDEX_KEY] = old
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            (root / "mtp.zip").write_bytes(b"fixture")
-            record = dict(component="mtp", version="1.0.0", target="x86_64-pc-windows-msvc", runtime="windows-msvc")
-            with mock.patch.object(publish, "release_record", return_value=("native/v1/mtp/component.zip", record)), mock.patch.object(publish, "sign_bytes", return_value="signature"):
-                publish.publish(root, MemoryStore())
-        self.assertEqual(objects[publish.INDEX_KEY], old)
-        envelope = json.loads(objects["native/v1/mtp/index.json"])
-        self.assertEqual(json.loads(envelope["index"])["releases"], [record])
+    def test_initial_release_includes_signed_index_and_never_replaces_latest(self):
+        with mock.patch.object(self.release, "assets", return_value=None), mock.patch.object(github, "gh") as run:
+            self.release.publish([self.package], self.index, None, "a"*40, "1.0.0 | >=0.3.0")
+            args = run.call_args.args
+            self.assertEqual(args[:3], ("release", "create", "native-vnc"))
+            self.assertIn("--latest=false", args)
+            self.assertIn(str(self.package), args)
+            self.assertTrue(args[-1].startswith(str(self.index)+"#"))
 
-    def test_asset_failure_never_replaces_index(self):
-        store = Store(fail_asset=True)
-        with self.assertRaises(RuntimeError): self.exercise(store)
-        self.assertTrue(store.writes)
-        self.assertNotIn(publish.INDEX_KEY, [key for key, _ in store.writes])
+    def test_missing_index_in_existing_release_is_not_an_empty_history(self):
+        with mock.patch.object(self.release, "assets", return_value={"old.zip": 1}):
+            with self.assertRaises(RuntimeError):
+                publish.fetch_index(self.release)
 
-    def test_index_is_last_and_uses_authenticated_previous_etag(self):
-        store = Store(old={"index": json.dumps({"schema_version": 1, "releases": []}), "signature": "old"})
-        self.exercise(store)
-        self.assertEqual(store.writes[-1], (publish.INDEX_KEY, {"previous": '"previous-etag"'}))
-        self.assertEqual(store.writes[0][1], {"immutable": True})
+    def test_conflicting_archive_never_overwrites_existing_asset_or_index(self):
+        with mock.patch.object(self.release, "assets", return_value={"test.zip": 2, "index.json": 1}), \
+             mock.patch.object(github, "download", side_effect=lambda _, p, limit: p.write_bytes(b"other")), \
+             mock.patch.object(github, "gh") as gh:
+            with self.assertRaisesRegex(RuntimeError, "readback"):
+                self.update()
+            gh.assert_not_called()
 
-    def test_index_conflict_is_reported_without_retrying_stale_state(self):
-        store = Store(conflict=True)
-        with self.assertRaises(RuntimeError): self.exercise(store)
-        self.assertEqual(sum(key == publish.INDEX_KEY for key, _ in store.writes), 1)
+    def test_interrupted_promotion_restores_previous_index_and_retry_reuses_verified_zip(self):
+        pending = f"pending-{components.digest(self.index.read_bytes())}.json"
+        assets = {"test.zip": 2, "index.json": 1, pending: 3}
+        def read(url, path, limit):
+            path.write_bytes(self.package.read_bytes() if url.endswith(".zip") else self.index.read_bytes())
+        with mock.patch.object(self.release, "assets", return_value=assets), \
+             mock.patch.object(github, "download", side_effect=read), \
+             mock.patch.object(self.release, "upload") as upload, \
+             mock.patch.object(self.release, "rename", side_effect=[None, RuntimeError("rename"), None]) as rename:
+            with self.assertRaisesRegex(RuntimeError, "rename"):
+                self.update()
+            self.assertEqual(rename.call_args_list, [mock.call(1, "previous-1.json"),
+                                                     mock.call(3, "index.json"), mock.call(1, "index.json")])
+            upload.assert_not_called()
+            rename.side_effect = None
+            self.update()
+            upload.assert_not_called()
+            self.assertEqual(rename.call_args, mock.call(3, "index.json"))
 
-    def test_untrusted_existing_index_cannot_trigger_writes(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            (root / "component.zip").write_bytes(b"fixture")
-            store = Store(old={"index": "{}", "signature": "invalid"})
-            with mock.patch.object(publish, "release_record", return_value=("asset", {})), mock.patch.object(publish, "verify_signature", side_effect=ValueError("invalid signature")):
-                with self.assertRaises(ValueError): publish.publish(root, store)
-            self.assertEqual(store.writes, [])
+    def test_untrusted_index_is_rejected_before_publication(self):
+        self.index.write_text(json.dumps(dict(index="{}", signature="invalid")))
+        with mock.patch.object(publish, "verify_signature", side_effect=ValueError("bad signature")):
+            with self.assertRaisesRegex(ValueError, "bad signature"):
+                publish.read_index(self.index, "vnc")
 
-    def test_r2_index_uses_compare_and_swap_and_reports_conflict(self):
-        with mock.patch.dict(publish.os.environ, {"R2_ENDPOINT": "https://abc.r2.cloudflarestorage.com"}):
-            store = publish.R2()
-        with tempfile.TemporaryDirectory() as temporary:
-            source = Path(temporary) / "index.json"
-            source.write_bytes(b"{}")
-            def fetch(key, destination):
-                destination.write_bytes(b"{}")
-                return '"etag"'
-            with mock.patch.object(store, "call", return_value=mock.Mock(returncode=1)) as call, mock.patch.object(store, "fetch", side_effect=fetch):
-                with self.assertRaises(RuntimeError): store.put(publish.INDEX_KEY, source, previous='"old"')
-                self.assertIn("--if-match", call.call_args.args)
-                self.assertNotIn("--if-none-match", call.call_args.args)
-
-    def test_immutable_retry_accepts_only_identical_signed_bytes(self):
-        with mock.patch.dict(publish.os.environ, {"R2_ENDPOINT": "https://abc.r2.cloudflarestorage.com"}):
-            store = publish.R2()
-        with tempfile.TemporaryDirectory() as temporary:
-            source = Path(temporary) / "component.zip"
-            source.write_bytes(b"signed original")
-            for existing in (b"signed original", b"different signature"):
-                def fetch(key, destination):
-                    destination.write_bytes(existing)
-                    return '"etag"'
-                with mock.patch.object(store, "call", return_value=mock.Mock(returncode=1)) as call, mock.patch.object(store, "fetch", side_effect=fetch):
-                    if existing == source.read_bytes():
-                        store.put("asset", source, immutable=True)
-                    else:
-                        with self.assertRaises(RuntimeError): store.put("asset", source, immutable=True)
-                    self.assertIn("--if-none-match", call.call_args.args)
-
-    def test_retry_after_partial_upload_preserves_previous_component(self):
-        objects = {}
-        failed = False
-        class ResumableStore:
-            def fetch(self, key, destination):
-                if key not in objects: return None
-                destination.write_bytes(objects[key])
-                return '"etag"'
-            def put(self, key, source, **options):
-                nonlocal failed
-                if key == "vnc/second" and not failed:
-                    failed = True
-                    raise RuntimeError("interrupted upload")
-                if options.get("immutable") and key in objects:
-                    if objects[key] != source.read_bytes(): raise RuntimeError("conflict")
-                objects[key] = source.read_bytes()
-        previous = dict(component="rdp", version="1.0.0", target="x", runtime="y")
-        objects[publish.INDEX_KEY] = json.dumps(dict(index=json.dumps(dict(schema_version=1, releases=[previous])), signature="old")).encode()
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            for name in ("first", "second"): (root / (name + ".zip")).write_bytes(name.encode())
-            def record(path):
-                return 'vnc/' + path.stem, dict(component="vnc", version="1.0.0", target=path.stem, runtime="y")
-            with mock.patch.object(publish, "release_record", side_effect=record), mock.patch.object(publish, "verify_signature"), mock.patch.object(publish, "sign_bytes", return_value="signed"):
-                before = objects[publish.INDEX_KEY]
-                with self.assertRaises(RuntimeError): publish.publish(root, ResumableStore())
-                self.assertEqual(objects[publish.INDEX_KEY], before)
-                self.assertEqual(objects["vnc/first"], b"first")
-                publish.publish(root, ResumableStore())
-                after = json.loads(json.loads(objects[publish.INDEX_KEY])["index"])
-                self.assertEqual(len(after["releases"]), 3)
-                self.assertIn(previous, after["releases"])
+    @unittest.skipUnless(shutil.which("minisign"), "requires minisign")
+    def test_signed_matrix_preserves_history_and_detects_a_stale_publication(self):
+        key, public = self.root/"test.key", self.root/"test.pub"
+        subprocess.run(["minisign", "-G", "-W", "-s", key, "-p", public],
+                       check=True, stdout=subprocess.DEVNULL)
+        host, revision = ">=0.3.0, <0.4.0", "a"*40
+        source = self.root/"build"
+        source.mkdir()
+        store = mock.Mock(component="vnc")
+        store.fetch_index.return_value = None
+        def prepare(version):
+            for i, (target, runtime) in enumerate(sorted(components.component_platforms("vnc"))):
+                payload = self.root/f"{version}-{i}"
+                payload.mkdir()
+                (payload/components.package_entry("vnc", target)).write_bytes(b"fixture")
+                components.write_package(payload, source/f"{i}.zip", "vnc", version, host, target, runtime, revision)
+            with mock.patch.object(components, "component_version", return_value=version):
+                publish.prepare(source, self.root/version, store, revision, host)
+        env = {"NATIVE_SIGNING_KEY_B64": base64.b64encode(key.read_bytes()).decode()}
+        with mock.patch.object(components, "PUBLIC_KEY", public), mock.patch.dict(os.environ, env):
+            os.environ.pop("NATIVE_SIGNING_KEY_FILE", None)
+            prepare("1.0.0")
+            def previous(path):
+                shutil.copyfile(self.root/"1.0.0/index.json", path)
+                return 1
+            store.fetch_index.side_effect = previous
+            prepare("1.0.1")
+            index = publish.read_index(self.root/"1.0.1/index.json", "vnc")
+            self.assertEqual(len(index["releases"]), 2 * len(components.component_platforms("vnc")))
+            with mock.patch.object(components, "component_version", return_value="1.0.1"):
+                publish.publish(self.root/"1.0.1", store, revision, host)
+                store.publish.assert_called_once()
+                store.fetch_index.side_effect = None
+                with self.assertRaisesRegex(ValueError, "history"):
+                    publish.publish(self.root/"1.0.1", store, revision, host)
+                store.publish.assert_called_once()

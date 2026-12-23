@@ -5,27 +5,9 @@ import argparse
 import json
 from pathlib import Path
 import tempfile
-from urllib.parse import urlparse
-from urllib.request import Request, urlopen
-
 from components import IDS, MAX_ARCHIVE, component_platforms, digest, inspect, verify_signature
-
-INDEX = "https://downloads.zzclawterm.app/native/v1/index.json"
-
-
-def download(url, destination, limit):
-    parsed = urlparse(url)
-    if parsed.scheme != "https" or parsed.netloc != "downloads.zzclawterm.app" or not parsed.path.startswith("/native/v1/") or parsed.fragment:
-        raise ValueError("untrusted native download URL")
-    request = Request(url, headers={"User-Agent": "zzclawterm-native-release/1"})
-    with urlopen(request, timeout=30) as response, destination.open("wb") as output:
-        if response.url != url:
-            raise ValueError("native downloads must not redirect")
-        size = 0
-        while chunk := response.read(65536):
-            size += len(chunk)
-            if size > limit: raise ValueError("native download exceeds limit")
-            output.write(chunk)
+from github_release import MAX_INDEX, download, index_url
+from publish import read_index
 
 
 def verify(components, version):
@@ -33,18 +15,10 @@ def verify(components, version):
         root = Path(temporary)
         index = root / "index.json"
         releases = []
-        indices = {INDEX.replace("/index.json", f"/{c}/index.json") if c in {"x11", "browser", "mtp"} else INDEX for c in components}
-        for url in sorted(indices):
-            download(url, index, 4 * 1024 * 1024)
-            envelope = json.loads(index.read_text(encoding="utf-8"))
-            verify_signature(envelope["index"].encode(), envelope["signature"])
-            catalog = json.loads(envelope["index"])
-            if catalog["schema_version"] != 1: raise ValueError("unsupported index")
-            for release in catalog["releases"]:
-                if (INDEX.replace("/index.json", f"/{release['component']}/index.json") if release["component"] in {"x11", "browser", "mtp"} else INDEX) != url:
-                    raise ValueError("component in incompatible public index")
-                if release["component"] in components and release["version"] == version:
-                    releases.append(release)
+        for component in components:
+            download(index_url(component), index, MAX_INDEX)
+            catalog = read_index(index, component)
+            releases.extend(r for r in catalog["releases"] if r["version"] == version)
         for component in components:
             selected = [r for r in releases if r["component"] == component]
             expected = component_platforms(component)
@@ -56,7 +30,7 @@ def verify(components, version):
             if package.stat().st_size != release["size"] or digest(package.read_bytes()) != release["sha256"]:
                 raise ValueError("public package digest/size mismatch")
             manifest, files = inspect(package)
-            verify_signature(files["component.json"], files["component.minisig"].decode())
+            verify_signature(files["component.json"], files["component.minisig"].decode(), release["component"])
             for field, manifest_field in (("component", "component"), ("version", "component_version"),
                                           ("host_version", "host_version"), ("ipc_version", "ipc_version"),
                                           ("target", "target"), ("runtime", "runtime")):

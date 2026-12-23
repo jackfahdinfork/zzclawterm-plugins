@@ -1,67 +1,23 @@
-"""Publish immutable native assets, then atomically replace the signed index."""
-from __future__ import annotations
-
+"""Prepare a signed component release, then publish without access to signing keys."""
 import argparse
 import json
-import os
 from pathlib import Path
-import re
-import subprocess
+import shutil
 import tempfile
 
-from components import digest, inspect, sign_bytes, verify_signature
-
-INDEX_KEY = "native/v1/index.json"
-
-
-def component_index_key(component):
-    # Older clients deserialize a closed enum before checking host_version.
-    if component in {"x11", "browser", "mtp"}:
-        return f"native/v1/{component}/index.json"
-    return INDEX_KEY
+import components
+from components import digest, inspect, sign_bytes, sign_package, verify_signature
+from github_release import MAX_INDEX, Release, archive_url, index_url
 
 
-class R2:
-    def __init__(self):
-        self.bucket = os.environ.get("R2_BUCKET", "zzclawterm")
-        self.endpoint = os.environ["R2_ENDPOINT"]
-        if not re.fullmatch(r"https://[a-zA-Z0-9]+\.r2\.cloudflarestorage\.com", self.endpoint):
-            raise ValueError("invalid R2 endpoint")
-
-    def call(self, operation, key, *args):
-        return subprocess.run(["aws", "s3api", operation, "--bucket", self.bucket, "--key", key,
-                               "--endpoint-url", self.endpoint, *map(str, args)], capture_output=True, text=True, encoding="utf-8")
-
-    def fetch(self, key, destination):
-        result = self.call("get-object", key, destination)
-        if result.returncode == 0:
-            return json.loads(result.stdout)["ETag"]
-        if re.search(r"\((?:NoSuchKey|404|NotFound)\)", result.stderr):
-            return None
-        raise RuntimeError("Native object read failed; absence was not established")
-
-    def put(self, key, source, *, previous=None, immutable=False):
-        options = ["--body", source, "--content-type", "application/json" if source.suffix == ".json" else "application/zip",
-                   "--cache-control", "public, max-age=31536000, immutable" if immutable else "public, max-age=60, must-revalidate"]
-        # R2 evaluates these conditions atomically against committed object state.
-        options += ["--if-none-match", "*"] if immutable or previous is None else ["--if-match", previous]
-        result = self.call("put-object", key, *options)
-        with tempfile.TemporaryDirectory(prefix="native-readback-") as temporary:
-            readback = Path(temporary) / "object"
-            actual = self.fetch(key, readback)
-            if not actual or digest(readback.read_bytes()) != digest(source.read_bytes()):
-                raise RuntimeError("Native publish conflicted or readback verification failed")
-            if result.returncode and not immutable:
-                raise RuntimeError("Native index changed concurrently; retry from a fresh index")
-
-
-def release_record(path: Path) -> tuple[str, dict]:
+def release_record(path: Path) -> dict:
     manifest, files = inspect(path)
-    verify_signature(files["component.json"], files["component.minisig"].decode())
-    key = f"native/v1/{manifest['component']}/{manifest['component_version']}/{manifest['target']}/{manifest['runtime']}/component.zip"
-    return key, dict(component=manifest["component"], version=manifest["component_version"], host_version=manifest["host_version"],
-                     ipc_version=manifest["ipc_version"], target=manifest["target"], runtime=manifest["runtime"],
-                     url="https://downloads.zzclawterm.app/" + key, size=path.stat().st_size, sha256=digest(path.read_bytes()))
+    component = manifest["component"]
+    verify_signature(files["component.json"], files["component.minisig"].decode(), component)
+    record = {k: manifest[k] for k in ("component", "host_version", "ipc_version", "target", "runtime")}
+    record.update(version=manifest["component_version"], size=path.stat().st_size, sha256=digest(path.read_bytes()))
+    record["url"] = archive_url(*identity(record))
+    return record
 
 
 def identity(release):
@@ -82,63 +38,107 @@ def merge(index, releases):
     return {"schema_version": 1, "releases": [entries[key] for key in sorted(entries)]}
 
 
-def fetch_index(store, index_key, path):
-    previous = store.fetch(index_key, path)
-    if previous is None:
-        return {"schema_version": 1, "releases": []}, None
-    if path.stat().st_size > 4 * 1024 * 1024:
+def read_index(path, component):
+    if path.stat().st_size > MAX_INDEX:
         raise ValueError("native index size limit")
     envelope = json.loads(path.read_text(encoding="utf-8"))
-    verify_signature(envelope["index"].encode(), envelope["signature"])
-    return json.loads(envelope["index"]), previous
+    verify_signature(envelope["index"].encode(), envelope["signature"], component)
+    index = json.loads(envelope["index"])
+    if merge(index, []) != index:
+        raise ValueError("invalid native index ordering or duplicate entry")
+    for entry in index["releases"]:
+        if entry["component"] != component or entry["url"] != archive_url(*identity(entry)):
+            raise ValueError("incorrect component channel or archive URL")
+    return index
 
 
-def publish(directory: Path, store, report=None):
-    packages = sorted(directory.rglob("*.zip"))
-    if not packages:
-        raise ValueError("no component packages")
-    records = [(path, *release_record(path)) for path in packages]
-    by_index = {}
-    for item in records:
-        key = component_index_key(item[2].get("component"))
-        by_index.setdefault(key, []).append(item)
-    for index_key, selected in by_index.items():
-        _publish_records(selected, store, report, index_key)
+def fetch_index(store):
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "index.json"
+        previous = store.fetch_index(path)
+        if previous is None:
+            return {"schema_version": 1, "releases": []}, None
+        return read_index(path, store.component), previous
 
 
-def _publish_records(records, store, report, index_key):
-    if report is not None:
-        report["index_key"] = index_key
-        report["releases"] = [dict(record, build_id=inspect(package)[0]["build_id"])
-                              for package, _, record in records]
-        report["verified_assets"] = []
-    with tempfile.TemporaryDirectory(prefix="native-index-") as temporary:
-        path = Path(temporary) / "index.json"
-        index, previous = fetch_index(store, index_key, path)
-        updated = merge(index, [record for _, _, record in records])
-        raw = json.dumps(updated, sort_keys=True, separators=(",", ":"))
-        envelope = json.dumps({"index": raw, "signature": sign_bytes(raw.encode())}, sort_keys=True) + "\n"
-        if len(envelope.encode()) > 4 * 1024 * 1024:
-            raise ValueError("native index size limit")
-        for package, key, _ in records:
-            store.put(key, package, immutable=True)
-            if report is not None:
-                report["verified_assets"].append(key)
-        path.write_text(envelope, encoding="utf-8")
-        store.put(index_key, path, previous=previous)
-        if report is not None:
-            report["index_sha256"] = digest(path.read_bytes())
-            report["status"] = "published"
+def validate_build(paths, component, revision, host):
+    expected = components.component_platforms(component)
+    platforms = set()
+    for path in paths:
+        manifest, files = inspect(path)
+        if any(manifest[k] != v for k, v in {
+            "component": component, "component_version": components.component_version(component),
+            "build_id": revision, "ipc_version": components.ipc_version(component), "host_version": host,
+        }.items()):
+            raise ValueError("component build identity mismatch")
+        if component == "x11":
+            import prepare_x11
+            source = json.loads(files["vcxsrv/SOURCE.json"])
+            if source["revision"] != prepare_x11.REVISION or source["repository"] != prepare_x11.REPOSITORY:
+                raise ValueError("unexpected X11 source")
+            for name in ("vcxsrv.exe", "xkbcomp.exe", "COPYING", "NOTICE.md"):
+                if not files.get("vcxsrv/" + name):
+                    raise ValueError("incomplete X11 runtime")
+        platforms.add((manifest["target"], manifest["runtime"]))
+    if len(paths) != len(expected) or platforms != expected:
+        raise ValueError("incomplete component platform matrix")
+
+
+def prepare(directory, output, store, revision, host):
+    packages = sorted(directory.glob("*.zip"))
+    component = store.component
+    validate_build(packages, component, revision, host)
+    old, _ = fetch_index(store)
+    output.mkdir(parents=True, exist_ok=False)
+    records = []
+    for package in packages:
+        signed = output / package.name
+        shutil.copyfile(package, signed)
+        sign_package(signed)
+        record = release_record(signed)
+        target = output / record["url"].rsplit("/", 1)[1]
+        if target != signed:
+            signed.rename(target)
+        records.append(record)
+    raw = json.dumps(merge(old, records), sort_keys=True, separators=(",", ":"))
+    envelope = {"index": raw, "signature": sign_bytes(raw.encode(), component)}
+    index = output / "index.json"
+    index.write_text(json.dumps(envelope) + "\n", encoding="utf-8")
+    read_index(index, component)
+
+
+def publish(directory, store, revision, host):
+    component = store.component
+    packages = sorted(directory.glob("*.zip"))
+    validate_build(packages, component, revision, host)
+    records = [release_record(p) for p in packages]
+    for path, entry in zip(packages, records):
+        if path.name != entry["url"].rsplit("/", 1)[1]:
+            raise ValueError("unexpected package name")
+    index = directory / "index.json"
+    signed = read_index(index, component)
+    old, previous = fetch_index(store)
+    if signed != merge(old, records):
+        raise ValueError("signed index no longer matches release history")
+    if signed != old:
+        version = records[0]["version"]
+        store.publish(packages, index, previous, revision, f"{version} | {host}")
+    return dict(status="published", index_url=index_url(component), index_sha256=digest(index.read_bytes()),
+                build_id=revision, releases=records)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("operation", choices=("prepare", "publish"))
+    parser.add_argument("--component", required=True, choices=components.IDS)
+    parser.add_argument("--revision", required=True)
+    parser.add_argument("--host-version", required=True)
     parser.add_argument("--directory", type=Path, required=True)
-    parser.add_argument("--report", type=Path)
+    parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    report = {"status": "failed", "index_key": INDEX_KEY}
-    try:
-        publish(args.directory, R2(), report)
-    finally:
-        if args.report:
-            args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    store = Release(args.component)
+    if args.operation == "prepare":
+        prepare(args.directory, args.output, store, args.revision, args.host_version)
+    else:
+        report = publish(args.directory, store, args.revision, args.host_version)
+        args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
