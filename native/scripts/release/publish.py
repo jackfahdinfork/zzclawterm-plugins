@@ -73,12 +73,7 @@ def validate_build(paths, component, revision, host):
             raise ValueError("component build identity mismatch")
         if component == "x11":
             import prepare_x11
-            source = json.loads(files["vcxsrv/SOURCE.json"])
-            if source["revision"] != prepare_x11.REVISION or source["repository"] != prepare_x11.REPOSITORY:
-                raise ValueError("unexpected X11 source")
-            for name in ("vcxsrv.exe", "xkbcomp.exe", "COPYING", "NOTICE.md"):
-                if not files.get("vcxsrv/" + name):
-                    raise ValueError("incomplete X11 runtime")
+            prepare_x11.validate_runtime(files)
         platforms.add((manifest["target"], manifest["runtime"]))
     if len(paths) != len(expected) or platforms != expected:
         raise ValueError("incomplete component platform matrix")

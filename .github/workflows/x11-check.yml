@@ -2,9 +2,9 @@ name: X11 runtime validation
 on:
   push:
     branches: [zzclawterm]
-    paths: ['native/crates/zzclawterm-x11-helper/**', 'native/crates/zzclawterm-native-protocol/src/x11.rs', 'native/scripts/release/*x11*', '.github/workflows/x11-check.yml']
+    paths: ['native/crates/zzclawterm-x11-helper/**', 'native/crates/zzclawterm-native-protocol/src/x11.rs', 'native/scripts/release/*x11*', 'native/scripts/tests/test_x11_release.py', '.github/workflows/x11-check.yml']
   pull_request:
-    paths: ['native/crates/zzclawterm-x11-helper/**', 'native/scripts/release/*x11*', '.github/workflows/x11-check.yml']
+    paths: ['native/crates/zzclawterm-x11-helper/**', 'native/scripts/release/*x11*', 'native/scripts/tests/test_x11_release.py', '.github/workflows/x11-check.yml']
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -29,34 +29,8 @@ jobs:
         with: { python-version: '3.12' }
       - uses: dtolnay/rust-toolchain@master
         with: { toolchain: 1.99.1 }
-      - id: server
-        shell: pwsh
-        run: |
-          $revision = python -c "import sys; sys.path.insert(0, 'scripts/release'); import prepare_x11; print(prepare_x11.REVISION)"
-          "revision=$revision" >> $env:GITHUB_OUTPUT
-      - uses: actions/checkout@v4
-        with:
-          repository: jackfahdin/ZzXsrv
-          ref: ${{ steps.server.outputs.revision }}
-          path: xs
-          persist-credentials: false
-      - uses: actions/cache@v4
-        id: runtime
-        with:
-          path: xs/dist/x64/Release
-          key: zzxsrv-2022-x64-${{ steps.server.outputs.revision }}
-      - name: Install Windows build tools
-        if: steps.runtime.outputs.cache-hit != 'true'
-        working-directory: xs
-        run: |
-          python -m pip install lxml mako pyyaml
-          ./scripts/ci/install-build-tools.ps1
-      - name: Build ZzXsrv
-        if: steps.runtime.outputs.cache-hit != 'true'
-        working-directory: xs
-        run: |
-          $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -notmatch 'Git\\usr|Git\\bin|Git\\mingw' }) -join ';'
-          ./scripts/build/buildall.ps1 -Stage All -Configuration Release -Architecture x64 -Jobs 4 -EnvironmentReport .local-validation/ci-environment.json
+      - name: Test ZzXsrv release packaging
+        run: python -m unittest discover -s scripts/tests -p test_x11_release.py
       - name: Build, test and stage component
         shell: pwsh
         run: |

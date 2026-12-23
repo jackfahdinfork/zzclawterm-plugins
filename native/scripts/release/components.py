@@ -270,8 +270,7 @@ def stage(component: str, target: str, destination: Path) -> None:
             shutil.copy2(ROOT / "crates/zzclawterm-android-helper/assets" / name, destination)
     elif component == "x11":
         import prepare_x11
-        runtime = prepare_x11.prepare(target)
-        shutil.copytree(runtime, destination / "vcxsrv")
+        prepare_x11.stage(target, destination / "vcxsrv")
     elif component == "spice":
         import prepare_spice
         runtime = prepare_spice.prepare(target)

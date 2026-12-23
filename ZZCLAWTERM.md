@@ -50,11 +50,18 @@ IPC v2 通过固定字段传递托盘、剪贴板、PRIMARY、WGL、DPI 和本�
 保留私有认证文件、随机显示编号和进程树回收。主程序复用协议层的参数格式化。
 Linux 协议与生命周期测试 76 项通过；Windows 流程对默认和自定义路径分别启动实例。
 
-使用 jackfahdin/ZzXsrv v21.1.16.2（8e6ba761846bc9ed866faf0f1c1dfd1942ed0b13），
-沿用 Windows 2022 构建脚本和许可证清单，去掉 X0.hosts、附带的客户端以及冗余点阵字体。
+使用 jackfahdin/ZzXsrv v21.1.16.2 的 Slim 便携包。裁剪由 ZzXsrv 负责，插件工作流
+只编译 Helper，下载 ZIP 后校验固定的 SHA-256，解包到 `vcxsrv/`。更新时一并核对
+`native/scripts/release/prepare_x11.py` 的版本、构建提交和 ZIP 摘要。离线打包可设置
+`ZZCLAWTERM_X11_ARCHIVE`，来源与摘要仍须在签名前通过检查。
 恢复所有 IPv4 网卡监听，保留 Xauthority 认证及禁用 IPv6 的启动参数。
 验证：Linux 协议及生命周期测试 76 项通过，打包测试 74 项通过、1 项 Windows 专用测试跳过。
 Windows 产物由 x11-check 核对 0.0.0.0 监听和认证。
+
+Slim 接入验证：Linux 上用 v21.1.16.2 完整版重新打出的 Slim ZIP 和已有的 Windows
+Helper 离线试包，1,349 个运行库文件逐项一致，PE 架构、组件清单及发布来源检查通过。
+Python 测试 79 项通过、1 项平台专用测试跳过；两个工作流通过 actionlint。
+同一版本重新构建的 ZIP 摘要可能变化，推送插件前须以实际发布的 ZIP 核对锁定值。
 
 ### X11 独立签名发布
 

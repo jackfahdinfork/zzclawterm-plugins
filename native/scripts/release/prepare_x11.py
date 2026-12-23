@@ -1,40 +1,65 @@
-"""Stage the pinned Windows x64 ZzXsrv build for the signed X11 component."""
+"""Stage a pinned Windows x64 ZzXsrv Slim release for the signed X11 component."""
+import hashlib
+import io
 import json
+import os
 from pathlib import Path
-import shutil
-import subprocess
+import urllib.request
+import zipfile
 
-ROOT = Path(__file__).resolve().parents[2]
-REVISION = "8e6ba761846bc9ed866faf0f1c1dfd1942ed0b13"
 REPOSITORY = "https://github.com/jackfahdin/ZzXsrv"
+VERSION = "21.1.16.2"
+REVISION = "8e6ba761846bc9ed866faf0f1c1dfd1942ed0b13"
+SHA256 = "09480df235d5b2aa729e91e1cd3f2642a36df61dce9ccc94888b4b121c603e8e"
+STEM = f"zzxsrv-{VERSION}-x64-slim-portable"
+URL = f"{REPOSITORY}/releases/download/v{VERSION}/{STEM}.zip"
 TARGET = "x86_64-pc-windows-msvc"
+MAX_DOWNLOAD = 64 * 1024 * 1024
+REQUIRED = {"vcxsrv.exe", "xkbcomp.exe", "swrast_dri.dll", "swrastwgl_dri.dll", "dxtn.dll",
+            "xkbdata/rules/base", "fonts/misc/fonts.dir", "COPYING"}
 
 
-def prepare(target: str) -> Path:
+def source():
+    return dict(repository=REPOSITORY, revision=REVISION, source=f"{REPOSITORY}/archive/{REVISION}.tar.gz",
+                build_script="scripts/build/buildall.ps1", archive=URL, sha256=SHA256)
+
+
+def validate_runtime(files):
+    if json.loads(files["vcxsrv/SOURCE.json"]) != source():
+        raise ValueError("Unexpected ZzXsrv release")
+    if not all(files.get("vcxsrv/" + name) for name in REQUIRED | {"NOTICE.md"}):
+        raise ValueError("Incomplete X11 runtime")
+
+
+def stage(target: str, destination: Path) -> None:
     if target != TARGET:
         raise ValueError("X11 requires Windows x64 MSVC")
-    source = ROOT.parent / "xs"
-    if subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=source, text=True).strip() != REVISION:
-        raise ValueError("Unexpected ZzXsrv revision")
-    dist = source / "dist/x64/Release"
-    for name in ("vcxsrv.exe", "xkbcomp.exe"):
-        if not (dist / name).is_file():
-            raise FileNotFoundError(name)
-    runtime = ROOT / "target/x11-runtime" / target
-    if runtime.exists():
-        shutil.rmtree(runtime)
+    local = os.environ.get("ZZCLAWTERM_X11_ARCHIVE")
+    with (Path(local).open("rb") if local else urllib.request.urlopen(URL, timeout=90)) as response:
+        data = response.read(MAX_DOWNLOAD + 1)
+    if len(data) > MAX_DOWNLOAD or hashlib.sha256(data).hexdigest() != SHA256:
+        raise ValueError("ZzXsrv Slim archive checksum mismatch")
 
-    def exclude(directory, names):
-        # The optional bitmap collections exceed the signed inventory limit.
-        return [name for name in names if name.lower() in {"75dpi", "100dpi", "x0.hosts", ".xdefaults"}
-                or (name.lower().endswith(".exe") and name.lower() not in {"vcxsrv.exe", "xkbcomp.exe"})]
-
-    shutil.copytree(dist, runtime, ignore=exclude)
-    shutil.copy2(source / "COPYING", runtime / "COPYING")
-    (runtime / "NOTICE.md").write_text(
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        entries = archive.infolist()
+        # Reserve inventory slots for the helper, LICENSE, NOTICE and SOURCE.
+        if len(entries) > 4096 - 4 or sum(e.file_size for e in entries) > 256 * 1024 * 1024:
+            raise ValueError("ZzXsrv Slim archive exceeds the runtime limits")
+        seen = {"notice.md", "source.json"}
+        for entry in entries:
+            root, _, name = entry.filename.partition("/")
+            if (root != STEM or "\\" in name or ":" in name or name.casefold() in seen
+                    or any(part in ("", ".", "..") or part.endswith((" ", ".")) for part in name.split("/"))
+                    or ((entry.external_attr >> 16) & 0o170000) not in (0, 0o100000)):
+                raise ValueError("Unexpected ZzXsrv Slim archive entry")
+            seen.add(name.casefold())
+            path = destination / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("xb") as output:
+                output.write(archive.read(entry))
+    if not all((destination / name).is_file() and (destination / name).stat().st_size for name in REQUIRED):
+        raise ValueError("Incomplete X11 runtime")
+    (destination / "NOTICE.md").write_text(
         "ZzXsrv is distributed under GPLv3. See COPYING, licenses/ and SOURCE.json for corresponding source.\n",
         encoding="utf-8")
-    (runtime / "SOURCE.json").write_text(json.dumps(dict(
-        repository=REPOSITORY, revision=REVISION, source=f"{REPOSITORY}/archive/{REVISION}.tar.gz",
-        build_script="scripts/build/buildall.ps1"), indent=2) + "\n", encoding="utf-8")
-    return runtime
+    (destination / "SOURCE.json").write_text(json.dumps(source(), indent=2) + "\n", encoding="utf-8")

@@ -30,12 +30,7 @@ def stage(archive, revision, key, output):
         "build_id": revision, "host_version": ">=0.3.0, <0.4.0",
     }.items()) or "component.minisig" in files:
         raise ValueError("Unexpected X11 build identity")
-    source = json.loads(files["vcxsrv/SOURCE.json"])
-    if source["revision"] != prepare_x11.REVISION or source["repository"] != prepare_x11.REPOSITORY:
-        raise ValueError("Unexpected server source")
-    for name in ("vcxsrv.exe", "xkbcomp.exe", "COPYING", "NOTICE.md"):
-        if not files.get("vcxsrv/" + name):
-            raise ValueError("Incomplete X11 runtime")
+    prepare_x11.validate_runtime(files)
     files["component.minisig"] = sign(files["component.json"], key)
     version = manifest["component_version"]
     output.mkdir(parents=True, exist_ok=True)

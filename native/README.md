@@ -225,9 +225,15 @@ index cache propagation; its result is included in the publication summary.
 
 ## X11 component
 
-Windows x64 X11 packages contain `zzclawterm-x11-helper.exe` and a pinned VcXsrv
-runtime built from `jackfahdin/ZzXsrv` v21.1.16.2 by the Windows workflow.
-`SOURCE.json` identifies the exact source and build instructions. The component owns no framebuffer IPC.
+Windows x64 X11 packages contain `zzclawterm-x11-helper.exe` and the Slim portable
+ZIP contents from `jackfahdin/ZzXsrv` v21.1.16.2. The Windows workflow builds
+only the helper. It verifies the ZIP against the SHA-256 pinned in
+`scripts/release/prepare_x11.py` before extracting it into `vcxsrv/`.
+For offline packaging, set `ZZCLAWTERM_X11_ARCHIVE` to the same ZIP; the same
+checksum is required. When updating ZzXsrv, review and update `VERSION`,
+`REVISION` (the build commit) and `SHA256` together. The release URL, digest
+and source revision are recorded in `SOURCE.json` and checked before signing.
+The component owns no framebuffer IPC.
 It starts one shared authenticated server per application and defaults clipboard off.
 The package includes misc/scalable fonts; upstream's optional 75/100-DPI bitmap
 encoding collections are omitted to fit the existing 4096-file manifest limit.
