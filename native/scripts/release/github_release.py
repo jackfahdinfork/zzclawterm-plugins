@@ -14,6 +14,19 @@ REPOSITORY = "jackfahdinfork/zzclawterm-plugins"
 BASE = f"https://github.com/{REPOSITORY}/releases/download"
 MAX_INDEX = 4 * 1024 * 1024
 
+# Keep release titles focused on the component being distributed. The host
+# application name belongs in the release notes and repository context, not in
+# every component title.
+COMPONENT_TITLES = {
+    "android": "Android Helper",
+    "rdp": "RDP Helper",
+    "vnc": "VNC Helper",
+    "spice": "SPICE Helper",
+    "x11": "X11 Server",
+    "browser": "Browser Helper",
+    "mtp": "MTP Helper",
+}
+
 
 def tag(component):
     if component not in IDS:
@@ -35,6 +48,16 @@ def archive_name(component, version, target, runtime):
 
 def archive_url(component, version, target, runtime):
     return f"{BASE}/{tag(component)}/{archive_name(component, version, target, runtime)}"
+
+
+def release_title(component, version):
+    try:
+        name = COMPONENT_TITLES[component]
+    except KeyError:
+        raise ValueError("unknown component") from None
+    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+        raise ValueError("invalid component version")
+    return f"{name} · v{version}"
 
 
 class AssetRedirect(HTTPRedirectHandler):
@@ -78,13 +101,25 @@ class Release:
         self.api = f"repos/{REPOSITORY}/releases"
 
     def assets(self):
+        release = self.release()
+        if release is None:
+            return None
+        return {a["name"]: a["id"] for a in release["assets"]}
+
+    def release(self):
         raw = gh("api", f"{self.api}/tags/{self.tag}", missing_ok=True)
         if raw is None:
             return None
         release = json.loads(raw)
         if release["draft"] or release["tag_name"] != self.tag:
             raise ValueError("unexpected GitHub Release")
-        return {a["name"]: a["id"] for a in release["assets"]}
+        return release
+
+    def update_title(self, title):
+        release = self.release()
+        if release is None or release["name"] == title:
+            return
+        gh("api", "--method", "PATCH", f"{self.api}/{release['id']}", "-f", f"name={title}")
 
     def fetch_index(self, path):
         assets = self.assets()
@@ -105,12 +140,14 @@ class Release:
         gh("api", "--method", "PATCH", f"{self.api}/assets/{asset}", "-f", f"name={name}")
 
     def publish(self, packages, index, previous, revision, label):
+        version = label.split(" | ", 1)[0]
+        title = release_title(self.component, version)
         assets = self.assets()
         if previous is None:
             if assets is not None:
                 raise RuntimeError("channel created concurrently")
             gh("release", "create", self.tag, "--repo", REPOSITORY, "--target", revision,
-               "--latest=false", "--title", f"ZzClawTerm · {self.component}",
+               "--latest=false", "--title", title,
                "--notes", "ZzClawTerm 原生组件。请通过应用安装，或下载对应平台的 ZIP 离线导入。",
                *map(str, packages), f"{index}#{label}")
             return
@@ -145,3 +182,4 @@ class Release:
             except Exception:
                 self.rename(previous, "index.json")
                 raise
+            self.update_title(title)

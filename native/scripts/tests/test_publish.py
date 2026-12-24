@@ -40,6 +40,10 @@ class PublicationTests(unittest.TestCase):
                 self.assertEqual(url.rsplit("/", 1)[0], github.index_url(c).rsplit("/", 1)[0])
         self.assertIn(github.BASE + "/x11-ipc2/x11-1.2.3-x86_64-pc-windows-msvc.zip", urls)
 
+    def test_release_title_uses_component_name_and_version(self):
+        self.assertEqual(github.release_title("x11", "1.1.1"), "X11 Server · v1.1.1")
+        self.assertEqual(github.release_title("browser", "2.0.0"), "Browser Helper · v2.0.0")
+
     def test_initial_release_includes_signed_index_and_never_replaces_latest(self):
         with mock.patch.object(self.release, "assets", return_value=None), mock.patch.object(github, "gh") as run:
             self.release.publish([self.package], self.index, None, "a"*40, "1.0.0 | >=0.3.0")
