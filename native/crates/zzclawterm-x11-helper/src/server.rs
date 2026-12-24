@@ -12,6 +12,12 @@ use zeroize::Zeroizing;
 use zzclawterm_native_protocol::secret::SecretString;
 use zzclawterm_native_protocol::x11::{self, Command, Event, Failure, X11_PROTOCOL_VERSION};
 
+const MAX_DISPLAY_ATTEMPTS: u16 = 32;
+
+fn display_candidates() -> impl Iterator<Item = u16> {
+    0..MAX_DISPLAY_ATTEMPTS
+}
+
 fn authority(file: &mut File, display: u16, cookie: &[u8]) -> io::Result<()> {
     file.write_all(&65535u16.to_be_bytes())?; // FamilyWild, private file scoped to this instance.
     for field in [
@@ -76,13 +82,15 @@ pub(super) fn run(options: x11::LaunchOptions) -> io::Result<()> {
         .tempdir()?;
     let mut cookie = Zeroizing::new([0u8; 16]);
     getrandom::fill(cookie.as_mut()).map_err(|_| io::Error::other("Random source unavailable"))?;
-    let start = u16::from_le_bytes([cookie[0], cookie[1]]) % 50000 + 100;
     let mut active = None;
-    for offset in 0..32 {
+    // Match the normal X11 convention: use :0 when it is available, then
+    // continue with the first free display number. The per-port lock and the
+    // listener probe still protect against other helper instances and external
+    // X servers occupying a display.
+    for display in display_candidates() {
         if stopped.load(Ordering::Acquire) {
             return Ok(());
         }
-        let display = start + offset;
         // A held per-port file lock coordinates all ZzClawTerm helper instances;
         // the server's bind remains authoritative against external processes.
         let lock_path = std::env::temp_dir().join(format!("zzclawterm-x11-display-{display}.lock"));
@@ -170,4 +178,21 @@ pub(super) fn run(options: x11::LaunchOptions) -> io::Result<()> {
     }
     child.terminate();
     x11::write(&mut std::io::stdout().lock(), &Event::Stopped)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn display_candidates_start_at_zero() {
+        assert_eq!(super::display_candidates().next(), Some(0));
+    }
+
+    #[test]
+    fn display_candidates_fall_back_in_order() {
+        let occupied = [0, 1];
+        assert_eq!(
+            super::display_candidates().find(|display| !occupied.contains(display)),
+            Some(2)
+        );
+    }
 }

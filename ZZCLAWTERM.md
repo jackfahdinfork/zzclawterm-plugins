@@ -44,10 +44,10 @@ python3 -m unittest discover -s scripts/tests
 
 宿主和站点读取组织仓 main 的 `public/v2/plugins.json`，与受保护的签名工作流合并目标一致。开发分支仅提供固定版本的协议依赖。目录为空，未继承原仓的发布者认证；新发布者需单独审核。更新校验工具的仓库、标识和环境变量后，使用 `npm ci --ignore-scripts`、`npm test` 和 `npm run validate` 验证。
 
-## X11 组件 1.1.1
+## X11 组件 1.1.2
 
 IPC v2 通过固定字段传递托盘、剪贴板、PRIMARY、WGL、DPI 和本机选择的程序路径，
-保留私有认证文件、随机显示编号和进程树回收。主程序复用协议层的参数格式化。
+保留私有认证文件、从 `:0` 开始顺序分配的显示编号和进程树回收。主程序复用协议层的参数格式化。
 Linux 协议与生命周期测试 76 项通过；Windows 流程对默认和自定义路径分别启动实例。
 
 使用 jackfahdin/ZzXsrv v21.1.16.2 的 Slim 便携包。裁剪由 ZzXsrv 负责，插件工作流
