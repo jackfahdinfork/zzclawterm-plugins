@@ -131,6 +131,12 @@ pub enum BrowserCommand {
         username: String,
         password: String,
     },
+    /// User-initiated, one-shot fill. The host already holds the connection's
+    /// credentials. Never send a second secret, an arbitrary origin or a script.
+    /// Requires `capability::LOGIN_FILL`; older v2 helpers reject unknown commands.
+    FillLogin {
+        token: u64,
+    },
     /// Highlight matches of `query`, stepping to the next one in `forward`
     /// order. An empty query clears the highlight instead.
     Find {
@@ -213,12 +219,19 @@ pub mod capability {
     /// The host accepts [`BrowserCommand::SetAccelerators`] and replaces its
     /// built-in accelerator allowlist with the application's resolved keymap.
     pub const ACCELERATOR_POLICY: &str = "accelerator_policy";
+    /// The host checks the saved origin and fills without submitting.
+    pub const LOGIN_FILL: &str = "origin_bound_login_fill";
 }
 
 /// What the helper reports back.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "event", rename_all = "snake_case")]
 pub enum BrowserEvent {
+    /// Contains no page text or form values.
+    LoginFillFinished {
+        token: u64,
+        outcome: fill::LoginFillOutcome,
+    },
     /// The controller exists and the first URL is about to load.
     Ready {
         protocol: u32,
@@ -331,7 +344,7 @@ pub enum FrameError {
 
 /// Serializes one value into a complete frame.
 pub fn encode_frame<T: Serialize>(value: &T) -> Result<Vec<u8>, FrameError> {
-    let payload = serde_json::to_vec(value)?;
+    let payload = zeroize::Zeroizing::new(serde_json::to_vec(value)?);
     if payload.len() > MAX_FRAME_BYTES {
         return Err(FrameError::TooLong {
             length: payload.len(),
@@ -437,6 +450,7 @@ mod tests {
                 username: "admin".to_string(),
                 password: "s3cret".to_string(),
             },
+            BrowserCommand::FillLogin { token: 4 },
             BrowserCommand::Focus,
             BrowserCommand::Blur,
             BrowserCommand::SetAccelerators {
@@ -608,6 +622,7 @@ mod tests {
 }
 
 pub mod error;
+pub mod fill;
 pub use error::{process_failed_code, web_error_code};
 pub mod keycode;
 pub use keycode::vk_for_key_name;

@@ -21,6 +21,7 @@ use std::thread;
 use glib::ControlFlow;
 use glib::translate::ToGlibPtr;
 use gtk::prelude::*;
+use javascriptcore::ValueExt;
 use webkit2gtk::{
     AuthenticationRequest, AuthenticationScheme, Credential, CredentialPersistence, FindOptions,
     LoadEvent, NavigationPolicyDecision, NetworkProxyMode, NetworkProxySettings,
@@ -38,6 +39,7 @@ use x11rb::protocol::xproto::{
 };
 
 use zzclawterm_native_protocol::browser::error;
+use zzclawterm_native_protocol::browser::fill::{LoginFillOutcome, LoginScript};
 use zzclawterm_native_protocol::browser::policy::{CertificatePolicy, Origin, webkit_proxy_uri};
 use zzclawterm_native_protocol::browser::{
     BrowserCommand, BrowserEvent, FrameError, PROTOCOL_VERSION, PhysicalRect,
@@ -436,6 +438,13 @@ impl Session {
                 *self.credentials.borrow_mut() = Credentials { username, password };
                 Outcome::Continue
             }
+            BrowserCommand::FillLogin { token } => {
+                if let Err(outcome) = self.fill_login(token) {
+                    self.emit
+                        .send(BrowserEvent::LoginFillFinished { token, outcome });
+                }
+                Outcome::Continue
+            }
             BrowserCommand::Find {
                 query,
                 forward,
@@ -556,6 +565,7 @@ impl Session {
                 zzclawterm_native_protocol::browser::capability::CERTIFICATE_EXCEPTION.into(),
                 zzclawterm_native_protocol::browser::capability::FOCUS_RELEASE.into(),
                 zzclawterm_native_protocol::browser::capability::ACCELERATOR_POLICY.into(),
+                zzclawterm_native_protocol::browser::capability::LOGIN_FILL.into(),
             ],
         });
         self.report_navigation(&url)
@@ -939,6 +949,37 @@ impl Session {
             options |= FindOptions::CASE_INSENSITIVE;
         }
         controller.search(query, options.bits(), MAX_FIND_MATCHES);
+    }
+
+    fn fill_login(&self, token: u64) -> Result<(), LoginFillOutcome> {
+        let view = self.webview.as_ref().ok_or(LoginFillOutcome::Failed)?;
+        let url = view.uri().ok_or(LoginFillOutcome::Failed)?;
+        let script = {
+            let origin = self.origin.borrow();
+            let stored = self.credentials.borrow();
+            LoginScript::prepare(
+                origin.as_ref().ok_or(LoginFillOutcome::Failed)?,
+                &url,
+                &stored.username,
+                &stored.password,
+            )?
+        };
+        let emit = self.emit.clone();
+        // Use a separate script world, with access to the same document but
+        // without any page-provided replacements for the built-in prototypes.
+        view.evaluate_javascript(
+            script.source(),
+            Some("zzclawterm.login"),
+            None,
+            None::<&gio::Cancellable>,
+            move |result| {
+                let outcome = result
+                    .map(|value| LoginFillOutcome::from_status(&value.to_str()))
+                    .unwrap_or(LoginFillOutcome::Failed);
+                emit.send(BrowserEvent::LoginFillFinished { token, outcome });
+            },
+        );
+        Ok(())
     }
 
     fn report_navigation(&mut self, url: &str) -> Outcome {

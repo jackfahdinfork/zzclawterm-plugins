@@ -75,3 +75,9 @@ Windows 验证任务生成未签名包，本地可用 `native/scripts/release/si
 - `zzclawterm` 分支的受保护环境验证宿主范围、完整平台矩阵及构建号，再用项目自己的 Minisign 密钥签名。上传任务不接收私钥，回读版本包后才切换索引。操作和恢复见 [发布说明](native/README.md)。
 - 验证：Linux x64 实际构建、打包、签名 VNC 1.0.3，通过宿主验签、解压和清单检查。Python 发布测试 74 项通过、1 项 Windows 测试跳过，覆盖签名、版本冲突、上传重试、索引恢复及重定向；actionlint 检查通过。未发布线上版本。
 - Ubuntu 22.04 的系统源缺少 Minisign。原生组件检查、签名和公开回验共用主仓同版本的 Minisign 0.12 安装脚本，校验 SHA-256 后仅放入任务临时目录。Linux 实测下载、校验和签名测试通过，三个工作流通过 actionlint。
+
+## Browser 组件 1.3.0
+
+- 基线 `e631cf9`。嵌入式网页原先仅支持 HTTP 认证。增加用户主动触发的表单填入，保留 IPC v2，通过 `origin_bound_login_fill` 协商。旧组件及旧应用仍可正常浏览。
+- 新请求只带编号，复用连接已有凭据。原生宿主核对当前 URL，主文档再次检查来源与表单目标；不处理跨站、多个不明确的密码框、注册密码及已被替换的字段，不自动提交或读取表单值。结果只返回编号和固定状态。
+- Linux 在 Xvfb 下隔离桌面 D-Bus，运行 `cargo test --locked -p zzclawterm-native-protocol -p zzclawterm-browser-helper -- --test-threads=1`，共 125 项通过，包含 WebKitGTK 真实页面、认证、导航与证书回归。两个包通过 Clippy。Windows GNU 目标对浏览器组件及测试做了交叉编译检查；实际 WebView2 操作需 Windows 环境验证。

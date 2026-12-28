@@ -18,8 +18,9 @@ use std::path::Path;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use zzclawterm_native_protocol::browser::fill::LoginFillOutcome;
 use zzclawterm_native_protocol::browser::{
-    BrowserCommand, BrowserEvent, PROTOCOL_VERSION, PhysicalRect,
+    BrowserCommand, BrowserEvent, PROTOCOL_VERSION, PhysicalRect, capability,
 };
 mod support;
 use support::Helper as BrowserHelper;
@@ -61,11 +62,15 @@ fn serve_one(listener: &TcpListener) {
             .set_write_timeout(Some(Duration::from_secs(1)))
             .unwrap();
         let mut request = [0u8; 4096];
-        let _ = stream.read(&mut request);
-        let body = format!(
-            "<!doctype html><html><head><meta charset=\"utf-8\"><title>{PAGE_TITLE}</title></head>\
+        let n = stream.read(&mut request).unwrap_or_default();
+        let body = if request[..n].starts_with(b"GET /form/") {
+            LOGIN_PAGE.to_owned()
+        } else {
+            format!(
+                "<!doctype html><html><head><meta charset=\"utf-8\"><title>{PAGE_TITLE}</title></head>\
              <body><h1>browser helper probe</h1></body></html>"
-        );
+            )
+        };
         let response = format!(
             "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
             body.len()
@@ -340,5 +345,119 @@ fn tls_navigation_to_another_port_is_blocked_before_network_access() {
         target.accept().unwrap_err().kind(),
         std::io::ErrorKind::WouldBlock
     );
+    helper.shutdown();
+}
+
+const LOGIN_PAGE: &str = r#"<!doctype html><title>Waiting</title>
+<form id="login"><input autocomplete="username" id="account"><input type="password" id="pass">
+<input type="password" hidden><button>Login</button></form>
+<script>
+const scenario = location.pathname.split('/').pop();
+const form = document.getElementById("login");
+const field = document.getElementById("pass");
+const user = document.getElementById("account");
+if (scenario === "other") form.action = "https://example.invalid/login";
+if (scenario === "ambiguous") field.after(field.cloneNode());
+if (scenario === "registration") field.autocomplete = "new-password";
+if (scenario === "replace") user.oninput = () => field.replaceWith(field.cloneNode());
+if (scenario === "redirect") user.onchange = () => form.action = "https://example.invalid/";
+form.onsubmit = e => { e.preventDefault(); document.title = "Unexpected submit"; };
+field.oninput = () => {
+    document.title = user.value === "demo" && field.value === "example" ? "Both fields set" : "Unexpected value";
+};
+</script>"#;
+
+#[test]
+fn only_an_explicit_request_fills_an_unambiguous_same_origin_form() {
+    let (base, _server) = serve_pages();
+    let mut helper = spawn_helper("form");
+    helper
+        .send(BrowserCommand::Initialize {
+            protocol: PROTOCOL_VERSION,
+            origin_url: base.clone(),
+            url: base.clone(),
+            rect: PhysicalRect::new(0, 0, 800, 600),
+            scale_milli: 1000,
+        })
+        .unwrap();
+    let mut ready = false;
+    let mut loaded = false;
+    let deadline = Instant::now() + Duration::from_secs(45);
+    while !(loaded && ready) && Instant::now() < deadline {
+        for event in helper.drain_events() {
+            match event {
+                BrowserEvent::Ready { capabilities, .. } => {
+                    assert!(capabilities.iter().any(|c| c == capability::LOGIN_FILL));
+                    ready = true;
+                }
+                BrowserEvent::LoadingFinished { success, .. } => {
+                    assert!(success);
+                    loaded = true;
+                }
+                BrowserEvent::Fatal { code, .. } => panic!("initialization failed: {code}"),
+                _ => {}
+            }
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
+    assert!(ready && loaded);
+    helper
+        .send(BrowserCommand::SetCredentials {
+            username: "demo".into(),
+            password: "example".into(),
+        })
+        .unwrap();
+    for (token, (path, expected)) in [
+        ("other", LoginFillOutcome::ForeignOrigin),
+        ("registration", LoginFillOutcome::NoForm),
+        ("ambiguous", LoginFillOutcome::NoForm),
+        ("replace", LoginFillOutcome::NoForm),
+        ("redirect", LoginFillOutcome::ForeignOrigin),
+        ("valid", LoginFillOutcome::Filled),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let url = format!("{base}form/{path}");
+        helper
+            .send(BrowserCommand::Navigate { url: url.clone() })
+            .unwrap();
+        assert!(wait_for(
+            &mut helper,
+            Duration::from_secs(10),
+            |event| matches!(event, BrowserEvent::LoadingFinished {success:true,url:page,..} if page == &url)
+        ));
+        let token = token as u64;
+        helper.send(BrowserCommand::FillLogin { token }).unwrap();
+        let mut replied = false;
+        let mut filled = false;
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while (!replied || (expected == LoginFillOutcome::Filled && !filled))
+            && Instant::now() < deadline
+        {
+            for event in helper.drain_events() {
+                match event {
+                    BrowserEvent::LoginFillFinished {
+                        token: reply,
+                        outcome,
+                    } => {
+                        assert_eq!(reply, token);
+                        assert_eq!(outcome, expected, "{path}");
+                        assert!(!replied);
+                        replied = true;
+                    }
+                    BrowserEvent::TitleChanged { title } => {
+                        assert!(!title.starts_with("Unexpected"));
+                        filled |= title == "Both fields set";
+                    }
+                    BrowserEvent::Fatal { code, .. } => panic!("fill failed: {code}"),
+                    _ => {}
+                }
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+        assert!(replied, "{path}");
+        assert_eq!(filled, expected == LoginFillOutcome::Filled, "{path}");
+    }
     helper.shutdown();
 }

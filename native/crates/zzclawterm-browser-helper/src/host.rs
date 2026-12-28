@@ -19,6 +19,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     DispatchMessageW, GetMessageW, KillTimer, MSG, PostQuitMessage, PostThreadMessageW, SetTimer,
     TranslateMessage, WM_APP, WM_TIMER,
 };
+use zzclawterm_native_protocol::browser::fill::LoginFillOutcome;
 use zzclawterm_native_protocol::browser::{
     BrowserCommand, BrowserEvent, FrameError, PROTOCOL_VERSION, PhysicalRect, capability,
     read_frame,
@@ -341,6 +342,18 @@ impl Session {
                 }
                 Outcome::Continue
             }
+            BrowserCommand::FillLogin { token } => {
+                let result = self
+                    .view
+                    .as_ref()
+                    .ok_or(LoginFillOutcome::Failed)
+                    .and_then(|view| view.fill_login(token, &self.emit));
+                if let Err(outcome) = result {
+                    self.emit
+                        .send(BrowserEvent::LoginFillFinished { token, outcome });
+                }
+                Outcome::Continue
+            }
             BrowserCommand::Find {
                 query,
                 forward,
@@ -466,6 +479,7 @@ impl Session {
                 capability::CERTIFICATE_EXCEPTION.into(),
                 capability::FOCUS_RELEASE.into(),
                 capability::ACCELERATOR_POLICY.into(),
+                capability::LOGIN_FILL.into(),
             ],
         });
         self.report_navigation(&url)

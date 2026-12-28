@@ -13,6 +13,7 @@ use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
+use zzclawterm_native_protocol::browser::fill::{LoginFillOutcome, LoginScript};
 use zzclawterm_native_protocol::browser::policy::{CertificatePolicy, Origin, diagnostic_origin};
 
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
@@ -177,6 +178,41 @@ impl View {
         if let Ok(mut attempts) = self.auth_attempts.lock() {
             *attempts = 0;
         }
+    }
+
+    pub fn fill_login(&self, token: u64, emit: &Emitter) -> Result<(), LoginFillOutcome> {
+        let url = page_source(&self.webview).ok_or(LoginFillOutcome::Failed)?;
+        let script = {
+            let stored = self
+                .credentials
+                .lock()
+                .map_err(|_| LoginFillOutcome::Failed)?;
+            LoginScript::prepare(&self.origin, &url, &stored.username, &stored.password)?
+        };
+        let done = emit.clone();
+        let handler = ExecuteScriptCompletedHandler::create(Box::new(move |error, value| {
+            // WebView2 JSON-encodes even string results. Accept only exact literals.
+            let outcome = if error.is_ok() {
+                value
+                    .strip_prefix('"')
+                    .and_then(|s| s.strip_suffix('"'))
+                    .map(LoginFillOutcome::from_status)
+                    .unwrap_or(LoginFillOutcome::Failed)
+            } else {
+                LoginFillOutcome::Failed
+            };
+            done.send(BrowserEvent::LoginFillFinished { token, outcome });
+            Ok(())
+        }));
+        let wide = zeroize::Zeroizing::new(
+            script
+                .source()
+                .encode_utf16()
+                .chain(std::iter::once(0))
+                .collect::<Vec<_>>(),
+        );
+        unsafe { self.webview.ExecuteScript(PCWSTR(wide.as_ptr()), &handler) }
+            .map_err(|_| LoginFillOutcome::Failed)
     }
 
     /// Answers HTTP authentication challenges with the credentials the
