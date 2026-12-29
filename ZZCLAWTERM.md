@@ -76,6 +76,11 @@ Windows 验证任务生成未签名包，本地可用 `native/scripts/release/si
 - 验证：Linux x64 实际构建、打包、签名 VNC 1.0.3，通过宿主验签、解压和清单检查。Python 发布测试 74 项通过、1 项 Windows 测试跳过，覆盖签名、版本冲突、上传重试、索引恢复及重定向；actionlint 检查通过。未发布线上版本。
 - Ubuntu 22.04 的系统源缺少 Minisign。原生组件检查、签名和公开回验共用主仓同版本的 Minisign 0.12 安装脚本，校验 SHA-256 后仅放入任务临时目录。Linux 实测下载、校验和签名测试通过，三个工作流通过 actionlint。
 
+### 发布测试隔离
+
+- 测试默认拒绝调用真实 GitHub CLI。模拟中断和重试时，只有索引切换成功才更新一次标题；标题未变时不写入。
+- 验证：空的 GitHub CLI 配置下运行 `python3 -m unittest discover -s native/scripts/tests`，79 项通过，3 项因缺少 Minisign 或平台不匹配而跳过。
+
 ## Browser 组件 1.3.0
 
 - 基线 `e631cf9`。嵌入式网页原先仅支持 HTTP 认证。增加用户主动触发的表单填入，保留 IPC v2，通过 `origin_bound_login_fill` 协商。旧组件及旧应用仍可正常浏览。

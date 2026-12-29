@@ -17,6 +17,10 @@ import publish
 
 class PublicationTests(unittest.TestCase):
     def setUp(self):
+        # No publication test may reach an authenticated developer's GitHub CLI.
+        guard = mock.patch.object(github, "gh", side_effect=AssertionError("unexpected GitHub CLI call"))
+        guard.start()
+        self.addCleanup(guard.stop)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
@@ -73,6 +77,7 @@ class PublicationTests(unittest.TestCase):
             path.write_bytes(self.package.read_bytes() if url.endswith(".zip") else self.index.read_bytes())
         with mock.patch.object(self.release, "assets", return_value=assets), \
              mock.patch.object(github, "download", side_effect=read), \
+             mock.patch.object(self.release, "update_title") as update_title, \
              mock.patch.object(self.release, "upload") as upload, \
              mock.patch.object(self.release, "rename", side_effect=[None, RuntimeError("rename"), None]) as rename:
             with self.assertRaisesRegex(RuntimeError, "rename"):
@@ -80,10 +85,25 @@ class PublicationTests(unittest.TestCase):
             self.assertEqual(rename.call_args_list, [mock.call(1, "previous-1.json"),
                                                      mock.call(3, "index.json"), mock.call(1, "index.json")])
             upload.assert_not_called()
+            update_title.assert_not_called()
             rename.side_effect = None
             self.update()
             upload.assert_not_called()
             self.assertEqual(rename.call_args, mock.call(3, "index.json"))
+            update_title.assert_called_once_with("VNC Helper · v1.0.0")
+
+    def test_title_is_only_updated_when_the_existing_name_differs(self):
+        title = "VNC Helper · v1.0.3"
+        release = {"id": 123, "name": "previous"}
+        with mock.patch.object(self.release, "release", return_value=release), \
+             mock.patch.object(github, "gh") as run:
+            self.release.update_title(title)
+            run.assert_called_once_with("api", "--method", "PATCH", f"{self.release.api}/123",
+                                        "-f", f"name={title}")
+            release["name"] = title
+            run.reset_mock()
+            self.release.update_title(title)
+            run.assert_not_called()
 
     def test_untrusted_index_is_rejected_before_publication(self):
         self.index.write_text(json.dumps(dict(index="{}", signature="invalid")))
