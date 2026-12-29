@@ -1,33 +1,14 @@
 #![cfg(any(windows, target_os = "linux"))]
 mod support;
-use std::io::{Read, Write};
-use std::net::TcpListener;
+use std::io::Read;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
+use support::http::{read_headers, server};
 use zzclawterm_native_protocol::browser::{
     BrowserCommand, BrowserEvent, PROTOCOL_VERSION, PhysicalRect,
 };
-
-fn read_headers(mut stream: impl Read) -> Option<String> {
-    let mut bytes = [0u8; 8192];
-    let mut used = 0;
-    while used < bytes.len() {
-        let count = stream.read(&mut bytes[used..]).ok()?;
-        if count == 0 {
-            break;
-        }
-        used += count;
-        if let Some(end) = bytes[..used]
-            .windows(4)
-            .position(|part| part == b"\r\n\r\n")
-        {
-            return Some(String::from_utf8_lossy(&bytes[..end]).into_owned());
-        }
-    }
-    None
-}
 
 #[test]
 fn headers_can_span_reads_but_must_be_complete() {
@@ -42,38 +23,6 @@ fn headers_can_span_reads_but_must_be_complete() {
     assert!(read_headers(&[b'x'; 8192][..]).is_none());
 }
 
-fn server(reply: impl Fn(&str) -> String + Send + 'static) -> (String, support::Server) {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    listener.set_nonblocking(true).unwrap();
-    let url = format!("http://{}/", listener.local_addr().unwrap());
-    let stop = Arc::new(AtomicBool::new(false));
-    let stopped = stop.clone();
-    let handle = std::thread::spawn(move || {
-        while !stopped.load(Ordering::Acquire) {
-            if let Ok((mut stream, _)) = listener.accept() {
-                stream
-                    .set_read_timeout(Some(Duration::from_secs(1)))
-                    .unwrap();
-                stream
-                    .set_write_timeout(Some(Duration::from_secs(1)))
-                    .unwrap();
-                if let Some(headers) = read_headers(&mut stream) {
-                    let response = reply(&headers);
-                    let _ = stream.write_all(response.as_bytes());
-                }
-            } else {
-                std::thread::sleep(Duration::from_millis(10));
-            }
-        }
-    });
-    (
-        url,
-        support::Server {
-            stop,
-            handle: Some(handle),
-        },
-    )
-}
 #[test]
 fn redirect_to_a_different_port_never_receives_the_saved_password() {
     let leaked = Arc::new(AtomicBool::new(false));

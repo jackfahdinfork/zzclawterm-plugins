@@ -12,7 +12,6 @@
 
 #![cfg(any(windows, target_os = "linux"))]
 
-use std::io::{Read as _, Write as _};
 use std::net::TcpListener;
 use std::path::Path;
 use std::thread;
@@ -30,40 +29,8 @@ const PAGE_TITLE: &str = "ZzClawTerm Browser Probe";
 /// Serves loopback requests until the server guard is dropped, including reloads
 /// and the runtime's optional favicon requests.
 fn serve_pages() -> (String, support::Server) {
-    let listener = TcpListener::bind("127.0.0.1:0").expect("bind a loopback port");
-    let address = listener.local_addr().expect("local address");
-    listener.set_nonblocking(true).unwrap();
-    let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-    let stopped = stop.clone();
-    let handle = thread::spawn(move || {
-        while !stopped.load(std::sync::atomic::Ordering::Acquire) {
-            serve_one(&listener);
-            thread::sleep(Duration::from_millis(10));
-        }
-    });
-    (
-        format!("http://{address}/"),
-        support::Server {
-            stop,
-            handle: Some(handle),
-        },
-    )
-}
-
-fn serve_one(listener: &TcpListener) {
-    let Ok((mut stream, _)) = listener.accept() else {
-        return;
-    };
-    {
-        stream
-            .set_read_timeout(Some(Duration::from_secs(1)))
-            .unwrap();
-        stream
-            .set_write_timeout(Some(Duration::from_secs(1)))
-            .unwrap();
-        let mut request = [0u8; 4096];
-        let n = stream.read(&mut request).unwrap_or_default();
-        let body = if request[..n].starts_with(b"GET /form/") {
+    support::http::server(|request| {
+        let body = if request.starts_with("GET /form/") {
             LOGIN_PAGE.to_owned()
         } else {
             format!(
@@ -71,13 +38,11 @@ fn serve_one(listener: &TcpListener) {
              <body><h1>browser helper probe</h1></body></html>"
             )
         };
-        let response = format!(
+        format!(
             "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
             body.len()
-        );
-        let _ = stream.write_all(response.as_bytes());
-        let _ = stream.flush();
-    }
+        )
+    })
 }
 
 fn helper_executable() -> &'static Path {

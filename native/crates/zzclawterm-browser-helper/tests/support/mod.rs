@@ -1,6 +1,8 @@
 // Each integration binary compiles this shared fixture and uses only its own subset.
 #![allow(dead_code)]
 
+pub mod http;
+
 use std::path::Path;
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
